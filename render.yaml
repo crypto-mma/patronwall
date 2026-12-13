@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: patronwall-preview
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: DATA_DIR
+        value: "/tmp/patronwall-data"
+      - key: HORIZON_URL
+        value: "https://api.mainnet.minepi.com"
+      - key: PREVIEW_MODE
+        value: "true"
+      - key: CAMPAIGN_TITLE
+        value: "PatronWall Live Broadcast Preview"
+      - key: GOAL_TARGET_PI
+        value: "500"
+      - key: MIN_ALERT_PI
+        value: "0.1"
+      - key: DUST_QUARANTINE_PI
+        value: "0.001"
+      - key: ALERT_DURATION_MS
+        value: "5000"
+      - key: BANNED_WORDS
+        value: "pigcv,314159,airdrop"

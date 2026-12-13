@@ -1,0 +1,123 @@
+/**
+ * Runtime configuration loader & validator.
+ * Every environment variable exposed in solohost/config_options.yml is wired here.
+ */
+import path from 'node:path';
+import { validatePublicKey } from './crypto/strkey.mjs';
+import { parsePiToStroops, formatStroopsDisplay } from './domain/stroops.mjs';
+
+function parseBool(value, fallback = false) {
+  if (typeof value === 'boolean') return value;
+  if (typeof value !== 'string') return fallback;
+  const norm = value.trim().toLowerCase();
+  if (norm === 'true' || norm === '1' || norm === 'yes') return true;
+  if (norm === 'false' || norm === '0' || norm === 'no') return false;
+  return fallback;
+}
+
+function parsePositiveInt(value, fallback, minVal = 1, maxVal = 600_000) {
+  const num = Number.parseInt(String(value ?? ''), 10);
+  if (!Number.isFinite(num) || num < minVal || num > maxVal) return fallback;
+  return num;
+}
+
+function parsePiSafe(value, fallbackPi) {
+  try {
+    if (value === undefined || value === null || String(value).trim() === '') {
+      return parsePiToStroops(fallbackPi);
+    }
+    return parsePiToStroops(String(value));
+  } catch {
+    return parsePiToStroops(fallbackPi);
+  }
+}
+
+export function parseBannedWords(raw) {
+  if (Array.isArray(raw)) {
+    return raw.map((w) => String(w).trim().toLowerCase()).filter(Boolean);
+  }
+  if (typeof raw !== 'string') return [];
+  return raw
+    .split(/[\n,]/)
+    .map((w) => w.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+export function loadConfig(env = process.env) {
+  const port = parsePositiveInt(env.PORT, 8080, 1, 65535);
+  const host = (env.HOST || '0.0.0.0').trim();
+  const dataDir = path.resolve(env.DATA_DIR || './data');
+  const horizonUrl = (env.HORIZON_URL || 'https://api.mainnet.minepi.com').trim().replace(/\/+$/, '');
+  const previewMode = parseBool(env.PREVIEW_MODE, true);
+
+  let creatorAddress = '';
+  let creatorAddressError = null;
+  if (env.CREATOR_ADDRESS && String(env.CREATOR_ADDRESS).trim() !== '') {
+    const check = validatePublicKey(String(env.CREATOR_ADDRESS));
+    if (check.valid) {
+      creatorAddress = check.address;
+    } else {
+      // Never store or log the invalid secret/passphrase value
+      creatorAddressError = check.error;
+    }
+  }
+
+  const campaignTitle = String(env.CAMPAIGN_TITLE || 'Studio Broadcast Goal').trim().slice(0, 80) || 'Studio Broadcast Goal';
+  const goalTargetStroops = parsePiSafe(env.GOAL_TARGET_PI, '500');
+  const dustQuarantineStroops = parsePiSafe(env.DUST_QUARANTINE_PI, '0.001');
+  const minAlertStroops = parsePiSafe(env.MIN_ALERT_PI, '0.1');
+  const alertDurationMs = parsePositiveInt(env.ALERT_DURATION_MS, 5000, 1000, 30_000);
+  const senderRateLimitMs = parsePositiveInt(env.SENDER_RATE_LIMIT_MS, 15_000, 0, 300_000);
+  const bannedWords = parseBannedWords(env.BANNED_WORDS ?? 'pigcv,314159,airdrop');
+
+  // Tier thresholds (30-day rolling stroops)
+  const bronzeMinStroops = parsePiSafe(env.BRONZE_MIN_PI, '1');
+  const silverMinStroops = parsePiSafe(env.SILVER_MIN_PI, '10');
+  const goldMinStroops = parsePiSafe(env.GOLD_MIN_PI, '50');
+
+  return {
+    port,
+    host,
+    dataDir,
+    horizonUrl,
+    previewMode,
+    creatorAddress,
+    creatorAddressError,
+    campaignTitle,
+    goalTargetStroops,
+    dustQuarantineStroops,
+    minAlertStroops,
+    alertDurationMs,
+    senderRateLimitMs,
+    bannedWords,
+    tierThresholds: {
+      bronze: bronzeMinStroops,
+      silver: silverMinStroops,
+      gold: goldMinStroops,
+    },
+  };
+}
+
+export function serializeRuntimeSettings(settings) {
+  return {
+    creatorAddress: settings.creatorAddress || '',
+    campaignTitle: settings.campaignTitle,
+    goalTargetPi: formatStroopsDisplay(settings.goalTargetStroops),
+    goalTargetStroops: settings.goalTargetStroops.toString(),
+    dustQuarantinePi: formatStroopsDisplay(settings.dustQuarantineStroops),
+    dustQuarantineStroops: settings.dustQuarantineStroops.toString(),
+    minAlertPi: formatStroopsDisplay(settings.minAlertStroops),
+    minAlertStroops: settings.minAlertStroops.toString(),
+    alertDurationMs: settings.alertDurationMs,
+    senderRateLimitMs: settings.senderRateLimitMs,
+    bannedWords: settings.bannedWords,
+    bannedWordsCsv: settings.bannedWords.join(', '),
+    previewMode: settings.previewMode,
+    horizonUrl: settings.horizonUrl,
+    tierThresholds: {
+      bronzePi: formatStroopsDisplay(settings.tierThresholds.bronze),
+      silverPi: formatStroopsDisplay(settings.tierThresholds.silver),
+      goldPi: formatStroopsDisplay(settings.tierThresholds.gold),
+    },
+  };
+}

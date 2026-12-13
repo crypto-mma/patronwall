@@ -1,0 +1,65 @@
+title: PatronWall Broadcast Shield Studio
+eyebrow: SoloHost Creator Studio
+description: Voluntary Pi-Only Creator Tips, Open-Source Sponsorship & OBS Broadcast Studio (Zero-Secret, Non-Custodial, 0% Platform Fee).
+footer_hint: Local OBS Browser Sources will be served at http://127.0.0.1:18440/overlay/alerts, /overlay/goal, and /overlay/ticker.
+output_file: .env
+after_save: >
+  Settings saved to .env. Reinstall or restart PatronWall in SoloHost to apply updated Broadcast Shield thresholds.
+fixed_values:
+  - name: PORT
+    value: "18440"
+fields:
+  - name: CREATOR_ADDRESS
+    label: Creator Pi Mainnet Public Receive Address (G...)
+    type: text
+    required: false
+    default: ""
+    help: Enter your 56-character Ed25519 public key starting with G. Never enter a seed phrase, passphrase, or S... secret key. Leave blank to start in Preview Mode.
+    env_comment: Creator public receive address (Zero-Secret G... key only)
+  - name: CAMPAIGN_TITLE
+    label: Broadcast Campaign Goal Title
+    type: text
+    required: true
+    default: "Studio Broadcast Goal"
+    help: Displayed on the OBS Goal Bar overlay (/overlay/goal) and static supporter exports.
+  - name: GOAL_TARGET_PI
+    label: 30-Day Campaign Goal Target (Pi)
+    type: text
+    required: true
+    default: "500"
+    help: Target Pi amount for your rolling 30-day voluntary supporter goal bar.
+  - name: MIN_ALERT_PI
+    label: OBS Alert Popup Minimum Threshold (Pi)
+    type: text
+    required: true
+    default: "0.1"
+    help: Valid tips above Dust Quarantine and below this threshold are credited to your ledger and goal bar silently without firing an OBS popup.
+  - name: DUST_QUARANTINE_PI
+    label: Dust Spam Quarantine Threshold (Pi)
+    type: text
+    required: true
+    default: "0.001"
+    help: Incoming transfers at or below this Pi amount are quarantined as spam with zero impact on your goal bar, streak wall, or OBS overlays.
+  - name: ALERT_DURATION_MS
+    label: OBS Alert Display Duration (milliseconds)
+    type: number
+    required: true
+    default: "5000"
+    help: Duration in milliseconds each verified tip alert stays on screen in the serial FIFO queue (1000 to 30000).
+  - name: BANNED_WORDS
+    label: Broadcast Shield Custom Banned Words
+    type: text
+    required: true
+    default: "pigcv,314159,airdrop"
+    help: Comma-separated keywords masked to [Message Filtered] before rendering on OBS overlays.
+  - name: PREVIEW_MODE
+    label: Preview & Simulation Studio Mode
+    type: select
+    required: true
+    default: "true"
+    help: Enable or disable the isolated Simulated Tip Studio and read-only Live Mainnet Firehose tabs.
+    options:
+      - value: "true"
+        label: Enabled (Live + Isolated Simulated Tip Studio)
+      - value: "false"
+        label: Disabled (Live Creator Monitoring Only)

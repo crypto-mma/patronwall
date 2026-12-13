@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PatronWall OBS Overlay: Alerts</title>
+  <link rel="stylesheet" href="/overlays/overlay.css">
+</head>
+<body data-overlay="alerts">
+  <div id="overlay-root" class="overlay-root alerts-stage">
+    <div id="alert-card" class="alert-card is-empty" role="status" aria-live="polite">
+      <div class="alert-top">
+        <div class="alert-badges">
+          <span id="alert-badge-main" class="badge-pill badge-cyan">VERIFIED MAINNET TIP</span>
+          <span id="alert-badge-tier" class="badge-pill badge-outline">SUPPORTER</span>
+        </div>
+        <span id="alert-sender" class="alert-sender"></span>
+      </div>
+      <div class="alert-amount-row">
+        <span id="alert-amount" class="alert-amount"></span>
+        <span id="alert-tx" class="alert-tx"></span>
+      </div>
+      <p id="alert-message" class="alert-message"></p>
+    </div>
+  </div>
+  <script src="/overlays/overlay.js"></script>
+</body>
+</html>

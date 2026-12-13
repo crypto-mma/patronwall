@@ -1,0 +1,95 @@
+{
+  "tool": "PatronWall Benchmark Harness",
+  "version": "1.0.0",
+  "startedAtUtc": "2026-12-13T01:51:21.495Z",
+  "completedAtUtc": "2026-12-13T01:51:28.272Z",
+  "nodeVersion": "v22.23.5",
+  "partA_liveMainnetSse": {
+    "source": "LIVE_PI_MAINNET_HORIZON_SSE",
+    "endpoint": "https://api.mainnet.minepi.com/payments?cursor=...&join=transactions",
+    "measuredAtUtc": "2026-12-13T01:51:22.814Z",
+    "eventsCaptured": 5,
+    "elapsedMs": 280.7,
+    "joinedTransactionObjects": 5,
+    "inlineMemoEvents": 0,
+    "cursorReplayVerified": true,
+    "replayReturnedCount": 4,
+    "replayOverlapCount": 0,
+    "sampleLedgers": [
+      30238673,
+      30238673,
+      30238673,
+      30238673,
+      30238673
+    ],
+    "sampleTimestampsUtc": [
+      "2026-12-13T01:51:19Z",
+      "2026-12-13T01:51:19Z",
+      "2026-12-13T01:51:19Z",
+      "2026-12-13T01:51:19Z",
+      "2026-12-13T01:51:19Z"
+    ]
+  },
+  "partB_liveMainnetCensus": {
+    "source": "LIVE_PI_MAINNET_HORIZON_REST",
+    "measuredAtUtc": "2026-12-13T01:51:27.855Z",
+    "pagesFetched": 5,
+    "sampleSize": 1000,
+    "startLedger": 30238632,
+    "endLedger": 30238673,
+    "startUtc": "2026-12-13T01:47:54Z",
+    "endUtc": "2026-12-13T01:51:19Z",
+    "nativePaymentCount": 997,
+    "createAccountCount": 3,
+    "otherOpCount": 0,
+    "dustLe0001PiCount": 2,
+    "dustLe0001PiPercent": 0.2,
+    "exact0003140PiCount": 0,
+    "phishingUrlMemoCount": 0,
+    "phishingUrlMemoPercent": 0,
+    "xssMemoCount": 0,
+    "noMemoCount": 996,
+    "noMemoPercent": 99.6,
+    "nonEmptyMemoCount": 4,
+    "nonEmptyMemoPercent": 0.4,
+    "windowVarianceNote": "Mainnet dust/phishing waves and no-memo ratios swing sharply by time window (e.g. from 54% pigcv.net spam bursts to quiet no-memo windows within minutes)."
+  },
+  "partC_simulated150EventHarness": {
+    "source": "SIMULATED_DETERMINISTIC_150_EVENT_HARNESS",
+    "label": "SIMULATED",
+    "totalEvents": 150,
+    "breakdown": {
+      "normalVerifiedTips": 45,
+      "multiOpTxPayments": 10,
+      "belowPopupThresholdTips": 10,
+      "selfTransfersRejected": 10,
+      "createAccountOpsRejected": 10,
+      "dust0003140SpamQuarantined": 40,
+      "xssAndPhishingUrlInjections": 10,
+      "reconnectCursorDuplicates": 15
+    },
+    "observed": {
+      "verifiedCredited": 75,
+      "alertsQueued": 65,
+      "sseAlertsDelivered": 65,
+      "dustQuarantined": 40,
+      "xssAndUrlMemosNeutralized": 10,
+      "cursorDuplicatesStopped": 15,
+      "nonPaymentOrSelfIgnored": 20,
+      "expectedStroops": "980000000",
+      "actualStroops": "980000000",
+      "exactBigIntLedgerMatch": true,
+      "falseBroadcastExposureCount": 0,
+      "falseBroadcastExposureRatePercent": 0
+    },
+    "sseLatencyMs": {
+      "samples": 65,
+      "p50": 1.368,
+      "p95": 2.618,
+      "max": 3.001,
+      "targetP95Ms": 150,
+      "passedP95Target": true
+    },
+    "passed": true
+  }
+}

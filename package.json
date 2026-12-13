@@ -1,0 +1,18 @@
+{
+  "name": "patronwall",
+  "version": "1.0.0",
+  "description": "Voluntary Pi-Only Creator Tips, Open-Source Sponsorship & OBS Broadcast Studio (Zero-Secret, Non-Custodial, 0% Platform Fee)",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node src/index.mjs",
+    "test": "node --test test/*.test.mjs",
+    "bench": "node scripts/bench.mjs",
+    "lint:hygiene": "node scripts/lint-hygiene.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}
