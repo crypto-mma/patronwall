@@ -1,4 +1,4 @@
-.PHONY: test bench lint-hygiene verify start
+.PHONY: test bench lint-hygiene submit-check verify start
 
 start:
 	node src/index.mjs
@@ -11,5 +11,8 @@ bench:
 
 lint-hygiene:
 	node scripts/lint-hygiene.mjs
+
+submit-check:
+	node scripts/submit-check.mjs
 
 verify: lint-hygiene test bench
