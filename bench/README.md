@@ -17,7 +17,7 @@ Output is written to [`bench/results.json`](results.json).
    - Verifies inline joined `transaction` objects are delivered on every frame and confirms cursor replay resumes strictly after the persisted `paging_token` with `0` overlap duplicates.
 2. **Part B (`LIVE_PI_MAINNET_HORIZON_REST`, `n >= 1,000`)**
    - Paginates `GET /payments?order=desc&limit=200&join=transactions` across 5 pages (`1,000` operations) and records exact `startLedger`, `endLedger`, `startUtc`, `endUtc`, native payment count, dust (`<= 0.001 Pi`) ratio, phishing/URL memo ratio, and no-memo ratio.
-   - Because Pi Mainnet spam waves swing sharply across minutes (from 54% `0.0003140 Pi` `www.pigcv.net` spam bursts to quiet 99%+ no-memo windows), single 100-payment snapshots are misleading; this census always records a `>= 1,000` window with explicit ledger and UTC bounds.
+   - Because Pi Mainnet spam and memo ratios vary across ledger windows, small ad-hoc snapshots are misleading; this census always records a `>= 1,000`-operation window with explicit ledger and UTC bounds archived in `bench/results.json`.
 3. **Part C (`SIMULATED_DETERMINISTIC_150_EVENT_HARNESS`, labeled `SIMULATED`)**
    - Injects 150 deterministic mixed events against a real local PatronWall HTTP/SSE server and SQLite database:
      - 45 single-operation normal verified tips (`1.50 Pi`)

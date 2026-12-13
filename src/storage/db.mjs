@@ -56,6 +56,12 @@ export class PatronWallDb {
       CREATE INDEX IF NOT EXISTS idx_live_events_from
         ON supporter_events(from_account, created_at DESC);
 
+      CREATE INDEX IF NOT EXISTS idx_live_events_to_status_created
+        ON supporter_events(to_account, status, created_at DESC);
+
+      CREATE INDEX IF NOT EXISTS idx_live_events_to_id
+        ON supporter_events(to_account, id DESC);
+
       CREATE TABLE IF NOT EXISTS sim_supporter_events (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         session_id TEXT NOT NULL,
@@ -265,7 +271,7 @@ export class PatronWallDb {
     }
   }
 
-  getVerifiedEvents(mode, sessionId = null, limit = 5000) {
+  getVerifiedEvents(mode, sessionId = null, limit = 5000, creatorAddress = null) {
     if (mode === 'sim') {
       const stmt = this.db.prepare(`
         SELECT * FROM sim_supporter_events
@@ -274,6 +280,17 @@ export class PatronWallDb {
         LIMIT ?
       `);
       return stmt.all(sessionId, limit);
+    }
+    if (typeof creatorAddress === 'string') {
+      const addr = creatorAddress.trim();
+      if (!addr) return [];
+      const stmt = this.db.prepare(`
+        SELECT * FROM supporter_events
+        WHERE to_account = ? AND status = 'verified'
+        ORDER BY created_at DESC, id DESC
+        LIMIT ?
+      `);
+      return stmt.all(addr, limit);
     }
     const stmt = this.db.prepare(`
       SELECT * FROM supporter_events
@@ -284,7 +301,7 @@ export class PatronWallDb {
     return stmt.all(limit);
   }
 
-  getRecentEvents(mode, sessionId = null, limit = 30) {
+  getRecentEvents(mode, sessionId = null, limit = 30, creatorAddress = null) {
     if (mode === 'sim') {
       const stmt = this.db.prepare(`
         SELECT * FROM sim_supporter_events
@@ -293,6 +310,17 @@ export class PatronWallDb {
         LIMIT ?
       `);
       return stmt.all(sessionId, limit);
+    }
+    if (typeof creatorAddress === 'string') {
+      const addr = creatorAddress.trim();
+      if (!addr) return [];
+      const stmt = this.db.prepare(`
+        SELECT * FROM supporter_events
+        WHERE to_account = ?
+        ORDER BY id DESC
+        LIMIT ?
+      `);
+      return stmt.all(addr, limit);
     }
     const stmt = this.db.prepare(`
       SELECT * FROM supporter_events
@@ -366,7 +394,26 @@ export class PatronWallDb {
   }
 
   upsertCursor({ creatorAddress, lastPagingToken, lastLedger = 0, lastEventUtc, status = 'LIVE' }) {
-    if (!creatorAddress || !lastPagingToken) return;
+    if (!creatorAddress || !lastPagingToken) return false;
+    const nextToken = String(lastPagingToken).trim();
+    if (!nextToken) return false;
+
+    const existing = this.getCursor(creatorAddress);
+    if (existing?.lastPagingToken) {
+      const curToken = String(existing.lastPagingToken).trim();
+      const curIsNumeric = /^\d+$/.test(curToken);
+      const nextIsNumeric = /^\d+$/.test(nextToken);
+      if (curIsNumeric && nextIsNumeric) {
+        if (BigInt(nextToken) <= BigInt(curToken)) {
+          return false;
+        }
+      } else if (curIsNumeric && !nextIsNumeric) {
+        return false;
+      } else if (nextToken === curToken) {
+        return false;
+      }
+    }
+
     const nowIso = new Date().toISOString();
     const stmt = this.db.prepare(`
       INSERT INTO stream_cursors (
@@ -374,19 +421,23 @@ export class PatronWallDb {
       ) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(creator_address) DO UPDATE SET
         last_paging_token = excluded.last_paging_token,
-        last_ledger = CASE WHEN excluded.last_ledger > 0 THEN excluded.last_ledger ELSE stream_cursors.last_ledger END,
+        last_ledger = CASE
+          WHEN excluded.last_ledger > stream_cursors.last_ledger THEN excluded.last_ledger
+          ELSE stream_cursors.last_ledger
+        END,
         last_event_utc = excluded.last_event_utc,
         status = excluded.status,
         updated_at = excluded.updated_at
     `);
     stmt.run(
       creatorAddress,
-      String(lastPagingToken),
+      nextToken,
       Number(lastLedger || 0),
       lastEventUtc || nowIso,
       status,
       nowIso,
     );
+    return true;
   }
 
   updateCursorStatus(creatorAddress, status) {

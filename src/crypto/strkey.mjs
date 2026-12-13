@@ -3,6 +3,11 @@
  * Strictly rejects secret keys (S...) and 12/24-word passphrases (Zero-Secret guarantee).
  */
 import crypto from 'node:crypto';
+import {
+  containsMnemonicPhrase,
+  containsSecretSeed,
+  ZERO_SECRET_SEED_ERROR,
+} from './zero-secret.mjs';
 
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const BASE32_LOOKUP = new Int8Array(128).fill(-1);
@@ -117,33 +122,34 @@ export function validatePublicKey(input) {
     };
   }
 
-  // Zero-Secret guard: detect seed phrases / passphrases (multiple words)
+  // Zero-Secret guard: detect S... secret seeds first (including quoted "S..." or wrapped variants)
+  if (containsSecretSeed(trimmed)) {
+    const unwrapped = trimmed.replace(/^[\s"'`“”‘’()[\]{}<>:;,.]+|[\s"'`“”‘’()[\]{}<>:;,.]+$/g, '');
+    if (/^S[A-Z2-7]{55}$/i.test(unwrapped)) {
+      const decodedSecret = decodeBase32(unwrapped.toUpperCase());
+      if (decodedSecret && decodedSecret[0] === VERSION_ED25519_SECRET_SEED) {
+        return {
+          valid: false,
+          code: 'SECRET_KEY_REJECTED',
+          error: ZERO_SECRET_SEED_ERROR,
+        };
+      }
+    }
+    return {
+      valid: false,
+      code: 'SECRET_KEY_REJECTED',
+      error: ZERO_SECRET_SEED_ERROR,
+    };
+  }
+
+  // Zero-Secret guard: detect seed phrases / passphrases (multiple words, comma/numbered mnemonics)
   const words = trimmed.split(/\s+/).filter(Boolean);
-  if (words.length >= 2) {
+  if (words.length >= 2 || containsMnemonicPhrase(trimmed)) {
     return {
       valid: false,
       code: 'SECRET_PASSPHRASE_REJECTED',
       error:
         'Zero-Secret Policy: Passphrases and 12/24-word seed phrases are strictly rejected and never stored. Enter only your public G... receive address.',
-    };
-  }
-
-  // Zero-Secret guard: detect S... secret seeds
-  if (/^S[A-Z2-7]{55}$/i.test(trimmed)) {
-    const decodedSecret = decodeBase32(trimmed.toUpperCase());
-    if (decodedSecret && decodedSecret[0] === VERSION_ED25519_SECRET_SEED) {
-      return {
-        valid: false,
-        code: 'SECRET_KEY_REJECTED',
-        error:
-          'Zero-Secret Policy: Secret keys (S...) are strictly rejected and never stored. Enter only your public G... receive address.',
-      };
-    }
-    return {
-      valid: false,
-      code: 'SECRET_KEY_REJECTED',
-      error:
-        'Zero-Secret Policy: Keys starting with S are secret seeds and cannot be entered. Use your public G... receive address.',
     };
   }
 

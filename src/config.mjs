@@ -4,6 +4,7 @@
  */
 import path from 'node:path';
 import { validatePublicKey } from './crypto/strkey.mjs';
+import { detectSecretMaterial } from './crypto/zero-secret.mjs';
 import { parsePiToStroops, formatStroopsDisplay } from './domain/stroops.mjs';
 
 function parseBool(value, fallback = false) {
@@ -49,6 +50,7 @@ export function loadConfig(env = process.env) {
   const dataDir = path.resolve(env.DATA_DIR || './data');
   const horizonUrl = (env.HORIZON_URL || 'https://api.mainnet.minepi.com').trim().replace(/\/+$/, '');
   const previewMode = parseBool(env.PREVIEW_MODE, true);
+  const publicPreviewReadonly = parseBool(env.PUBLIC_PREVIEW_READONLY, false);
 
   let creatorAddress = '';
   let creatorAddressError = null;
@@ -62,13 +64,20 @@ export function loadConfig(env = process.env) {
     }
   }
 
-  const campaignTitle = String(env.CAMPAIGN_TITLE || 'Studio Broadcast Goal').trim().slice(0, 80) || 'Studio Broadcast Goal';
+  const rawTitle = String(env.CAMPAIGN_TITLE || 'Studio Broadcast Goal');
+  const campaignTitle =
+    detectSecretMaterial(rawTitle).detected
+      ? 'Studio Broadcast Goal'
+      : rawTitle.trim().slice(0, 80) || 'Studio Broadcast Goal';
   const goalTargetStroops = parsePiSafe(env.GOAL_TARGET_PI, '500');
   const dustQuarantineStroops = parsePiSafe(env.DUST_QUARANTINE_PI, '0.001');
   const minAlertStroops = parsePiSafe(env.MIN_ALERT_PI, '0.1');
   const alertDurationMs = parsePositiveInt(env.ALERT_DURATION_MS, 5000, 1000, 30_000);
   const senderRateLimitMs = parsePositiveInt(env.SENDER_RATE_LIMIT_MS, 15_000, 0, 300_000);
-  const bannedWords = parseBannedWords(env.BANNED_WORDS ?? 'pigcv,314159,airdrop');
+  const rawBanned = env.BANNED_WORDS ?? 'pigcv,314159,airdrop';
+  const bannedWords = detectSecretMaterial(rawBanned).detected
+    ? parseBannedWords('pigcv,314159,airdrop')
+    : parseBannedWords(rawBanned);
 
   // Tier thresholds (30-day rolling stroops)
   const bronzeMinStroops = parsePiSafe(env.BRONZE_MIN_PI, '1');
@@ -81,6 +90,7 @@ export function loadConfig(env = process.env) {
     dataDir,
     horizonUrl,
     previewMode,
+    publicPreviewReadonly,
     creatorAddress,
     creatorAddressError,
     campaignTitle,
@@ -113,6 +123,7 @@ export function serializeRuntimeSettings(settings) {
     bannedWords: settings.bannedWords,
     bannedWordsCsv: settings.bannedWords.join(', '),
     previewMode: settings.previewMode,
+    publicPreviewReadonly: Boolean(settings.publicPreviewReadonly),
     horizonUrl: settings.horizonUrl,
     tierThresholds: {
       bronzePi: formatStroopsDisplay(settings.tierThresholds.bronze),

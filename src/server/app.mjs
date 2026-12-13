@@ -8,25 +8,28 @@
  */
 import crypto from 'node:crypto';
 import http from 'node:http';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { parseBannedWords, serializeRuntimeSettings } from '../config.mjs';
 import { shortenAddress, validatePublicKey } from '../crypto/strkey.mjs';
+import { detectSecretMaterial } from '../crypto/zero-secret.mjs';
 import { buildScenarioEvents, SCENARIO_CATALOG, SIM_CREATOR_ADDRESS } from '../domain/scenarios.mjs';
 import { evaluatePaymentShield } from '../domain/shield.mjs';
 import { buildSupporterWall } from '../domain/streaks.mjs';
-import { computeGoalProgress, formatStroopsDisplay, parsePiToStroops } from '../domain/stroops.mjs';
-import { renderSupportersBadgeSvg, renderSupportersHtml } from '../export/static-kit.mjs';
+import { computeGoalProgress, formatStroopsDisplay, formatStroopsExact, parsePiToStroops } from '../domain/stroops.mjs';
+import { escapeHtml, renderSupportersBadgeSvg, renderSupportersHtml } from '../export/static-kit.mjs';
 import { CreatorHorizonStream, extractHorizonMeta, MainnetFirehoseStream } from '../horizon/client.mjs';
 import { renderQrSvg } from '../qr/svg-qr.mjs';
 import { BroadcastAlertQueue } from './alert-queue.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = path.resolve(__dirname, '../..');
 const PUBLIC_DIR = path.resolve(__dirname, '../../public');
 const MAX_BODY_BYTES = 64 * 1024;
 const SID_COOKIE_NAME = 'pw_preview_sid';
+const SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'";
 
 const STATIC_FILES = new Map([
   ['/', { file: 'index.html', type: 'text/html; charset=utf-8' }],
@@ -92,6 +95,116 @@ function baseHeaders(extra = {}) {
   };
 }
 
+function buildHtmlCsp(previewMode, { allowScripts = true } = {}) {
+  const directives = [
+    "default-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    `script-src ${allowScripts ? "'self'" : "'none'"}`,
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+  ];
+  if (previewMode) {
+    directives.push("frame-ancestors 'self'");
+  }
+  return directives.join('; ');
+}
+
+function formatInlineMarkdown(escapedLine) {
+  return escapedLine
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+}
+
+function renderLegalHtmlPage(title, markdownText) {
+  const lines = String(markdownText || '').replace(/\r\n/g, '\n').split('\n');
+  const blocks = [];
+  let inList = false;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      if (inList) {
+        blocks.push('</ul>');
+        inList = false;
+      }
+      continue;
+    }
+    const safe = escapeHtml(line);
+    if (line.startsWith('## ')) {
+      if (inList) {
+        blocks.push('</ul>');
+        inList = false;
+      }
+      blocks.push(`<h2>${formatInlineMarkdown(escapeHtml(line.slice(3)))}</h2>`);
+    } else if (line.startsWith('# ')) {
+      if (inList) {
+        blocks.push('</ul>');
+        inList = false;
+      }
+      blocks.push(`<h1>${formatInlineMarkdown(escapeHtml(line.slice(2)))}</h1>`);
+    } else if (line.startsWith('- ')) {
+      if (!inList) {
+        blocks.push('<ul>');
+        inList = true;
+      }
+      blocks.push(`<li>${formatInlineMarkdown(escapeHtml(line.slice(2)))}</li>`);
+    } else {
+      if (inList) {
+        blocks.push('</ul>');
+        inList = false;
+      }
+      blocks.push(`<p>${formatInlineMarkdown(safe)}</p>`);
+    }
+  }
+  if (inList) blocks.push('</ul>');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(title)} | PatronWall</title>
+  <style>
+    :root { --bg: #0F172A; --surface: #1E293B; --border: #334155; --cyan: #22D3EE; --text: #F8FAFC; --muted: #94A3B8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.65; padding: 32px 16px; }
+    .wrap { max-width: 820px; margin: 0 auto; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 28px; }
+    h1 { margin: 0 0 12px; font-size: 26px; }
+    h2 { margin: 24px 0 8px; font-size: 17px; color: var(--cyan); }
+    p, li { color: #CBD5E1; font-size: 14px; }
+    ul { padding-left: 20px; }
+    code { background: #0B1326; border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--text); }
+    .nav { display: flex; gap: 16px; margin-bottom: 16px; font-size: 13px; }
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav class="nav">
+      <a href="/">Back to PatronWall Studio</a>
+      <a href="/privacy">Privacy Policy</a>
+      <a href="/terms">Terms of Service</a>
+    </nav>
+    <article class="card">
+      ${blocks.join('\n      ')}
+    </article>
+  </div>
+</body>
+</html>`;
+}
+
+function loadLegalDoc(filename, fallbackHeading) {
+  const fullPath = path.join(ROOT_DIR, filename);
+  if (existsSync(fullPath)) {
+    return readFileSync(fullPath, 'utf8');
+  }
+  return `# ${fallbackHeading}\n\nLegal document unavailable.`;
+}
+
 function sendJson(res, statusCode, payload, extraHeaders = {}) {
   const body = JSON.stringify(payload);
   res.writeHead(
@@ -110,28 +223,91 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
   const startedAtMs = Date.now();
   const settings = { ...config };
 
-  // Hydrate any saved runtime settings overrides from SQLite
+  // Hydrate runtime settings from SQLite, while detecting SoloHost .env changes across restarts
   const persisted = db.getAllSettings();
-  if (persisted.CREATOR_ADDRESS) {
-    const check = validatePublicKey(persisted.CREATOR_ADDRESS);
-    if (check.valid) settings.creatorAddress = check.address;
+  const currentEnvSnapshot = {
+    CREATOR_ADDRESS: config.creatorAddress || '',
+    CAMPAIGN_TITLE: config.campaignTitle,
+    GOAL_TARGET_PI: formatStroopsExact(config.goalTargetStroops),
+    DUST_QUARANTINE_PI: formatStroopsExact(config.dustQuarantineStroops),
+    MIN_ALERT_PI: formatStroopsExact(config.minAlertStroops),
+    ALERT_DURATION_MS: String(config.alertDurationMs),
+    BANNED_WORDS: config.bannedWords.join(','),
+  };
+  const currentEnvHash = crypto
+    .createHash('sha256')
+    .update(JSON.stringify(currentEnvSnapshot))
+    .digest('hex');
+
+  let prevEnvSnapshot = null;
+  if (persisted.__ENV_SNAPSHOT__) {
+    try {
+      const parsed = JSON.parse(persisted.__ENV_SNAPSHOT__);
+      if (parsed && typeof parsed === 'object') prevEnvSnapshot = parsed;
+    } catch {}
   }
-  if (persisted.CAMPAIGN_TITLE) settings.campaignTitle = persisted.CAMPAIGN_TITLE;
-  if (persisted.GOAL_TARGET_PI) {
+
+  const envChangedFor = (key) =>
+    Boolean(prevEnvSnapshot && prevEnvSnapshot[key] !== currentEnvSnapshot[key]);
+
+  if (envChangedFor('CREATOR_ADDRESS')) {
+    settings.creatorAddress = config.creatorAddress || '';
+    db.setSetting('CREATOR_ADDRESS', settings.creatorAddress);
+  } else if (persisted.CREATOR_ADDRESS !== undefined) {
+    if (persisted.CREATOR_ADDRESS === '') {
+      settings.creatorAddress = '';
+    } else {
+      const check = validatePublicKey(persisted.CREATOR_ADDRESS);
+      if (check.valid) settings.creatorAddress = check.address;
+    }
+  }
+
+  if (envChangedFor('CAMPAIGN_TITLE')) {
+    settings.campaignTitle = config.campaignTitle;
+    db.setSetting('CAMPAIGN_TITLE', settings.campaignTitle);
+  } else if (persisted.CAMPAIGN_TITLE && !detectSecretMaterial(persisted.CAMPAIGN_TITLE).detected) {
+    settings.campaignTitle = persisted.CAMPAIGN_TITLE;
+  }
+
+  if (envChangedFor('GOAL_TARGET_PI')) {
+    settings.goalTargetStroops = config.goalTargetStroops;
+    db.setSetting('GOAL_TARGET_PI', currentEnvSnapshot.GOAL_TARGET_PI);
+  } else if (persisted.GOAL_TARGET_PI) {
     try { settings.goalTargetStroops = parsePiToStroops(persisted.GOAL_TARGET_PI); } catch {}
   }
-  if (persisted.DUST_QUARANTINE_PI) {
+
+  if (envChangedFor('DUST_QUARANTINE_PI')) {
+    settings.dustQuarantineStroops = config.dustQuarantineStroops;
+    db.setSetting('DUST_QUARANTINE_PI', currentEnvSnapshot.DUST_QUARANTINE_PI);
+  } else if (persisted.DUST_QUARANTINE_PI) {
     try { settings.dustQuarantineStroops = parsePiToStroops(persisted.DUST_QUARANTINE_PI); } catch {}
   }
-  if (persisted.MIN_ALERT_PI) {
+
+  if (envChangedFor('MIN_ALERT_PI')) {
+    settings.minAlertStroops = config.minAlertStroops;
+    db.setSetting('MIN_ALERT_PI', currentEnvSnapshot.MIN_ALERT_PI);
+  } else if (persisted.MIN_ALERT_PI) {
     try { settings.minAlertStroops = parsePiToStroops(persisted.MIN_ALERT_PI); } catch {}
   }
-  if (persisted.ALERT_DURATION_MS) {
+
+  if (envChangedFor('ALERT_DURATION_MS')) {
+    settings.alertDurationMs = config.alertDurationMs;
+    db.setSetting('ALERT_DURATION_MS', currentEnvSnapshot.ALERT_DURATION_MS);
+  } else if (persisted.ALERT_DURATION_MS) {
     const n = Number.parseInt(persisted.ALERT_DURATION_MS, 10);
     if (Number.isFinite(n) && n >= 1000 && n <= 30_000) settings.alertDurationMs = n;
   }
-  if (persisted.BANNED_WORDS !== undefined) {
+
+  if (envChangedFor('BANNED_WORDS')) {
+    settings.bannedWords = [...config.bannedWords];
+    db.setSetting('BANNED_WORDS', currentEnvSnapshot.BANNED_WORDS);
+  } else if (persisted.BANNED_WORDS !== undefined && !detectSecretMaterial(persisted.BANNED_WORDS).detected) {
     settings.bannedWords = parseBannedWords(persisted.BANNED_WORDS);
+  }
+
+  if (persisted.__ENV_HASH__ !== currentEnvHash || !persisted.__ENV_SNAPSHOT__) {
+    db.setSetting('__ENV_SNAPSHOT__', JSON.stringify(currentEnvSnapshot));
+    db.setSetting('__ENV_HASH__', currentEnvHash);
   }
 
   // Per-scope FIFO alert queues ('live' + isolated 'sim:<sid>')
@@ -188,14 +364,15 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
   function buildScopeState(mode, sid) {
     const normalizedMode = mode === 'sim' ? 'sim' : 'live';
     const scope = normalizedMode === 'sim' ? `sim:${sid}` : 'live';
+    const liveCreatorFilter = normalizedMode === 'live' ? settings.creatorAddress || '' : null;
     const queue = getOrCreateQueue(scope);
-    const verifiedEvents = db.getVerifiedEvents(normalizedMode, sid);
+    const verifiedEvents = db.getVerifiedEvents(normalizedMode, sid, 5000, liveCreatorFilter);
     const wall = buildSupporterWall(verifiedEvents, {
       tierThresholds: settings.tierThresholds,
     });
     const goal = computeGoalProgress(BigInt(wall.totalRolling30dStroops), settings.goalTargetStroops);
     const shield = db.getShieldSummary(scope);
-    const recentEvents = db.getRecentEvents(normalizedMode, sid, 20).map((row) => ({
+    const recentEvents = db.getRecentEvents(normalizedMode, sid, 20, liveCreatorFilter).map((row) => ({
       id: row.id,
       txHash: row.tx_hash,
       opId: row.op_id,
@@ -226,6 +403,7 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
       mode: normalizedMode,
       scope,
       previewMode: settings.previewMode,
+      publicPreviewReadonly: Boolean(settings.publicPreviewReadonly),
       activeAddress,
       shortActiveAddress: activeAddress ? shortenAddress(activeAddress) : '',
       settings: serializeRuntimeSettings(settings),
@@ -295,7 +473,8 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
 
     if (verdict.shouldEmitAlert) {
       const t0 = performance.now();
-      const wall = buildSupporterWall(db.getVerifiedEvents(mode, sid), {
+      const liveCreatorFilter = mode === 'live' ? settings.creatorAddress || '' : null;
+      const wall = buildSupporterWall(db.getVerifiedEvents(mode, sid, 5000, liveCreatorFilter), {
         tierThresholds: settings.tierThresholds,
       });
       const supporter = wall.supporters.find((s) => s.address === record.from);
@@ -394,9 +573,27 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
     return { sid, setCookieHeader };
   }
 
+  function sendPreviewDisabled(res, cookieHeaders) {
+    return sendJson(
+      res,
+      403,
+      {
+        ok: false,
+        code: 'PREVIEW_MODE_DISABLED',
+        error: 'Simulated Tip Studio and Live Mainnet Firehose are disabled when PREVIEW_MODE=false.',
+      },
+      cookieHeaders,
+    );
+  }
+
   const server = http.createServer(async (req, res) => {
     try {
-      const url = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
+      let url;
+      try {
+        url = new URL(req.url || '/', 'http://127.0.0.1');
+      } catch {
+        return sendJson(res, 400, { ok: false, error: 'Malformed request URL' });
+      }
       const pathname = url.pathname;
       const { sid, setCookieHeader } = resolveSession(req);
       const cookieHeaders = setCookieHeader ? { 'Set-Cookie': setCookieHeader } : {};
@@ -412,6 +609,7 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
             service: 'patronwall',
             version: '1.0.0',
             previewMode: settings.previewMode,
+            publicPreviewReadonly: Boolean(settings.publicPreviewReadonly),
             streamStatus: h.status,
             lastLedger: h.lastLedger,
             lastEventUtc: h.lastEventUtc,
@@ -421,19 +619,47 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
         );
       }
 
+      // 1b. Legal Pages (/privacy, /terms)
+      if (req.method === 'GET' && (pathname === '/privacy' || pathname === '/terms')) {
+        const isPrivacy = pathname === '/privacy';
+        const md = loadLegalDoc(
+          isPrivacy ? 'PRIVACY.md' : 'TERMS.md',
+          isPrivacy ? 'PatronWall Privacy Policy' : 'PatronWall Terms of Service',
+        );
+        const html = renderLegalHtmlPage(
+          isPrivacy ? 'Privacy Policy' : 'Terms of Service',
+          md,
+        );
+        res.writeHead(
+          200,
+          baseHeaders({
+            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Security-Policy': buildHtmlCsp(settings.previewMode, { allowScripts: true }),
+            'Cache-Control': 'no-cache',
+            'Content-Length': Buffer.byteLength(html),
+            ...cookieHeaders,
+          }),
+        );
+        res.end(html);
+        return;
+      }
+
       // 2. Static UI & OBS Overlay Assets
       if (req.method === 'GET' && STATIC_FILES.has(pathname)) {
         const asset = STATIC_FILES.get(pathname);
         const content = readFileSync(path.join(PUBLIC_DIR, asset.file));
-        res.writeHead(
-          200,
-          baseHeaders({
-            'Content-Type': asset.type,
-            'Cache-Control': 'no-cache',
-            'Content-Length': content.length,
-            ...cookieHeaders,
-          }),
-        );
+        const extra = {
+          'Content-Type': asset.type,
+          'Cache-Control': 'no-cache',
+          'Content-Length': content.length,
+          ...cookieHeaders,
+        };
+        if (asset.type.startsWith('text/html')) {
+          extra['Content-Security-Policy'] = buildHtmlCsp(settings.previewMode, { allowScripts: true });
+        } else if (asset.type.startsWith('image/svg+xml')) {
+          extra['Content-Security-Policy'] = SVG_CSP;
+        }
+        res.writeHead(200, baseHeaders(extra));
         res.end(content);
         return;
       }
@@ -441,12 +667,18 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
       // 3. Studio State API
       if (req.method === 'GET' && pathname === '/api/state') {
         const requestedMode = url.searchParams.get('mode') === 'sim' ? 'sim' : 'live';
+        if (requestedMode === 'sim' && !settings.previewMode) {
+          return sendPreviewDisabled(res, cookieHeaders);
+        }
         return sendJson(res, 200, buildScopeState(requestedMode, sid), cookieHeaders);
       }
 
       // 4. Live SSE Stream for OBS Overlays & 16:9 Stage Preview & Studio UI
       if (req.method === 'GET' && pathname === '/api/overlay/stream') {
         const mode = url.searchParams.get('mode') === 'sim' ? 'sim' : 'live';
+        if (mode === 'sim' && !settings.previewMode) {
+          return sendPreviewDisabled(res, cookieHeaders);
+        }
         const scope = mode === 'sim' ? `sim:${sid}` : 'live';
 
         res.writeHead(
@@ -474,12 +706,16 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
       // 5. Pure SVG QR Code for Active Receive Address (56-char G...)
       if (req.method === 'GET' && pathname === '/api/qr.svg') {
         const mode = url.searchParams.get('mode') === 'sim' ? 'sim' : 'live';
+        if (mode === 'sim' && !settings.previewMode) {
+          return sendPreviewDisabled(res, cookieHeaders);
+        }
         const addr = mode === 'sim' ? SIM_CREATOR_ADDRESS : settings.creatorAddress || SIM_CREATOR_ADDRESS;
         const svg = renderQrSvg(addr, { ariaLabel: `Pi Mainnet public address ${addr}` });
         res.writeHead(
           200,
           baseHeaders({
             'Content-Type': 'image/svg+xml; charset=utf-8',
+            'Content-Security-Policy': SVG_CSP,
             'Cache-Control': 'no-store',
             'Content-Length': Buffer.byteLength(svg),
             ...cookieHeaders,
@@ -492,6 +728,9 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
       // 6. 1-Click Static Export Kit: supporters.html
       if (req.method === 'GET' && pathname === '/api/export/supporters.html') {
         const mode = url.searchParams.get('mode') === 'sim' ? 'sim' : 'live';
+        if (mode === 'sim' && !settings.previewMode) {
+          return sendPreviewDisabled(res, cookieHeaders);
+        }
         const state = buildScopeState(mode, sid);
         const html = renderSupportersHtml({
           campaignTitle: state.campaignTitle,
@@ -502,6 +741,7 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
         });
         const extra = {
           'Content-Type': 'text/html; charset=utf-8',
+          'Content-Security-Policy': buildHtmlCsp(settings.previewMode, { allowScripts: false }),
           'Cache-Control': 'no-store',
           'Content-Length': Buffer.byteLength(html),
           ...cookieHeaders,
@@ -517,6 +757,9 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
       // 7. 1-Click Static Export Kit: supporters-badge.svg
       if (req.method === 'GET' && pathname === '/api/export/supporters-badge.svg') {
         const mode = url.searchParams.get('mode') === 'sim' ? 'sim' : 'live';
+        if (mode === 'sim' && !settings.previewMode) {
+          return sendPreviewDisabled(res, cookieHeaders);
+        }
         const state = buildScopeState(mode, sid);
         const svg = renderSupportersBadgeSvg({
           campaignTitle: state.campaignTitle,
@@ -525,6 +768,7 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
         });
         const extra = {
           'Content-Type': 'image/svg+xml; charset=utf-8',
+          'Content-Security-Policy': SVG_CSP,
           'Cache-Control': 'no-store',
           'Content-Length': Buffer.byteLength(svg),
           ...cookieHeaders,
@@ -537,89 +781,154 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
         return;
       }
 
-      // 8. Runtime Settings Update (with Zero-Secret StrKey Validation)
+      // 8. Runtime Settings Update (with Zero-Secret Validation across ALL fields)
       if (req.method === 'POST' && pathname === '/api/settings') {
         const body = await readJsonBody(req);
-        let creatorChanged = false;
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+          return sendJson(res, 400, { ok: false, error: 'Settings payload must be a JSON object.' }, cookieHeaders);
+        }
 
+        // Phase 1: Zero-Secret validation across ALL fields BEFORE any read-only check or DB write
+        let validatedCreatorAddress = undefined;
         if (body.creatorAddress !== undefined) {
           const rawAddr = String(body.creatorAddress).trim();
           if (rawAddr === '') {
-            settings.creatorAddress = '';
-            db.setSetting('CREATOR_ADDRESS', '');
-            creatorChanged = true;
+            validatedCreatorAddress = '';
           } else {
             const check = validatePublicKey(rawAddr);
             if (!check.valid) {
               // Strictly reject secret keys & passphrases without persisting or logging them
               return sendJson(res, 400, { ok: false, code: check.code, error: check.error }, cookieHeaders);
             }
-            if (settings.creatorAddress !== check.address) {
-              settings.creatorAddress = check.address;
-              db.setSetting('CREATOR_ADDRESS', check.address);
-              creatorChanged = true;
+            validatedCreatorAddress = check.address;
+          }
+        }
+
+        for (const [key, val] of Object.entries(body)) {
+          if (key === 'creatorAddress') continue;
+          if (typeof val === 'string' || Array.isArray(val)) {
+            const secretCheck = detectSecretMaterial(val);
+            if (secretCheck.detected) {
+              return sendJson(
+                res,
+                400,
+                { ok: false, code: secretCheck.code, error: secretCheck.error },
+                cookieHeaders,
+              );
             }
           }
         }
 
-        if (body.campaignTitle !== undefined) {
-          const title = String(body.campaignTitle).trim().slice(0, 80);
-          if (title) {
-            settings.campaignTitle = title;
-            db.setSetting('CAMPAIGN_TITLE', title);
-          }
+        // Phase 2: Protect global LIVE settings in Public Hosted Preview mode
+        if (settings.publicPreviewReadonly) {
+          return sendJson(
+            res,
+            403,
+            {
+              ok: false,
+              code: 'PUBLIC_PREVIEW_READONLY',
+              error:
+                'Global LIVE settings are read-only in Public Hosted Preview mode. Deploy locally via SoloHost to configure your creator address and Broadcast Shield.',
+            },
+            cookieHeaders,
+          );
         }
 
+        // Phase 3: Validate remaining numeric/string fields before mutating state or SQLite
+        let nextTitle = undefined;
+        if (body.campaignTitle !== undefined) {
+          const title = String(body.campaignTitle).trim().slice(0, 80);
+          if (title) nextTitle = title;
+        }
+
+        let nextGoalStroops = undefined;
+        let nextGoalRaw = undefined;
         if (body.goalTargetPi !== undefined) {
           try {
             const stroops = parsePiToStroops(String(body.goalTargetPi));
             if (stroops <= 0n) throw new Error('Goal target must be > 0');
-            settings.goalTargetStroops = stroops;
-            db.setSetting('GOAL_TARGET_PI', String(body.goalTargetPi).trim());
+            nextGoalStroops = stroops;
+            nextGoalRaw = String(body.goalTargetPi).trim();
           } catch (e) {
             return sendJson(res, 400, { ok: false, error: `Invalid Goal Target: ${e.message}` }, cookieHeaders);
           }
         }
 
+        let nextDustStroops = undefined;
+        let nextDustRaw = undefined;
         if (body.dustQuarantinePi !== undefined) {
           try {
-            const stroops = parsePiToStroops(String(body.dustQuarantinePi));
-            settings.dustQuarantineStroops = stroops;
-            db.setSetting('DUST_QUARANTINE_PI', String(body.dustQuarantinePi).trim());
+            nextDustStroops = parsePiToStroops(String(body.dustQuarantinePi));
+            nextDustRaw = String(body.dustQuarantinePi).trim();
           } catch (e) {
             return sendJson(res, 400, { ok: false, error: `Invalid Dust Quarantine: ${e.message}` }, cookieHeaders);
           }
         }
 
+        let nextMinAlertStroops = undefined;
+        let nextMinAlertRaw = undefined;
         if (body.minAlertPi !== undefined) {
           try {
-            const stroops = parsePiToStroops(String(body.minAlertPi));
-            settings.minAlertStroops = stroops;
-            db.setSetting('MIN_ALERT_PI', String(body.minAlertPi).trim());
+            nextMinAlertStroops = parsePiToStroops(String(body.minAlertPi));
+            nextMinAlertRaw = String(body.minAlertPi).trim();
           } catch (e) {
             return sendJson(res, 400, { ok: false, error: `Invalid Min Alert Threshold: ${e.message}` }, cookieHeaders);
           }
         }
 
+        let nextDurationMs = undefined;
         if (body.alertDurationMs !== undefined) {
           const ms = Number.parseInt(String(body.alertDurationMs), 10);
           if (!Number.isFinite(ms) || ms < 1000 || ms > 30_000) {
             return sendJson(res, 400, { ok: false, error: 'Alert duration must be between 1000ms and 30000ms.' }, cookieHeaders);
           }
-          settings.alertDurationMs = ms;
-          db.setSetting('ALERT_DURATION_MS', String(ms));
-          for (const q of queues.values()) {
-            q.configure({ durationMs: ms });
-          }
+          nextDurationMs = ms;
         }
 
+        let nextBannedWords = undefined;
         if (body.bannedWords !== undefined) {
-          const words = parseBannedWords(body.bannedWords);
-          settings.bannedWords = words;
-          db.setSetting('BANNED_WORDS', words.join(','));
+          nextBannedWords = parseBannedWords(body.bannedWords);
+        }
+
+        // Phase 4: Commit validated updates atomically
+        let creatorChanged = false;
+        if (validatedCreatorAddress !== undefined && settings.creatorAddress !== validatedCreatorAddress) {
+          settings.creatorAddress = validatedCreatorAddress;
+          db.setSetting('CREATOR_ADDRESS', validatedCreatorAddress);
+          creatorChanged = true;
+        }
+        if (nextTitle !== undefined) {
+          settings.campaignTitle = nextTitle;
+          db.setSetting('CAMPAIGN_TITLE', nextTitle);
+        }
+        if (nextGoalStroops !== undefined) {
+          settings.goalTargetStroops = nextGoalStroops;
+          db.setSetting('GOAL_TARGET_PI', nextGoalRaw);
+        }
+        if (nextDustStroops !== undefined) {
+          settings.dustQuarantineStroops = nextDustStroops;
+          db.setSetting('DUST_QUARANTINE_PI', nextDustRaw);
+        }
+        if (nextMinAlertStroops !== undefined) {
+          settings.minAlertStroops = nextMinAlertStroops;
+          db.setSetting('MIN_ALERT_PI', nextMinAlertRaw);
+        }
+        if (nextDurationMs !== undefined) {
+          settings.alertDurationMs = nextDurationMs;
+          db.setSetting('ALERT_DURATION_MS', String(nextDurationMs));
+          for (const q of queues.values()) {
+            q.configure({ durationMs: nextDurationMs });
+          }
+        }
+        if (nextBannedWords !== undefined) {
+          settings.bannedWords = nextBannedWords;
+          db.setSetting('BANNED_WORDS', nextBannedWords.join(','));
         }
 
         if (creatorChanged) {
+          if (queues.has('live')) {
+            queues.get('live').reset();
+          }
           if (settings.creatorAddress) {
             horizonStream.start(settings.creatorAddress);
           } else {
@@ -630,15 +939,34 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
 
         const nextLiveState = buildScopeState('live', sid);
         broadcastToScope('live', 'snapshot', nextLiveState);
-        broadcastToScope(`sim:${sid}`, 'snapshot', buildScopeState('sim', sid));
+        if (settings.previewMode) {
+          broadcastToScope(`sim:${sid}`, 'snapshot', buildScopeState('sim', sid));
+        }
 
         return sendJson(res, 200, { ok: true, state: nextLiveState }, cookieHeaders);
       }
 
-      // 9. Serial FIFO Queue & Panic Hide Emergency Controls
+      // 9. Serial FIFO Queue & Panic Hide Emergency Controls (Strictly Scope-Isolated)
       if (req.method === 'POST' && pathname === '/api/queue/action') {
         const body = await readJsonBody(req);
         const mode = body.mode === 'sim' ? 'sim' : 'live';
+        if (mode === 'sim' && !settings.previewMode) {
+          return sendPreviewDisabled(res, cookieHeaders);
+        }
+        if (mode === 'live' && settings.publicPreviewReadonly) {
+          return sendJson(
+            res,
+            403,
+            {
+              ok: false,
+              code: 'PUBLIC_PREVIEW_READONLY',
+              error:
+                'Global LIVE queue controls are read-only in Public Hosted Preview mode. Switch to Simulated Tip Studio to test queue and Panic Hide controls.',
+            },
+            cookieHeaders,
+          );
+        }
+
         const scope = mode === 'sim' ? `sim:${sid}` : 'live';
         const q = getOrCreateQueue(scope);
 
@@ -672,19 +1000,14 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
             return sendJson(res, 400, { ok: false, error: 'Unknown queue action' }, cookieHeaders);
         }
 
-        // Also sync Panic Hide across both live and this session's sim overlays when toggled from Studio
-        if (body.action === 'panic_on' || body.action === 'panic_off' || body.action === 'panic_toggle') {
-          const otherScope = mode === 'sim' ? 'live' : `sim:${sid}`;
-          if (queues.has(otherScope)) {
-            queues.get(otherScope).setPanicHidden(state.panicHidden);
-          }
-        }
-
         return sendJson(res, 200, { ok: true, queue: state }, cookieHeaders);
       }
 
       // 10. Read-Only Live Mainnet Firehose Toggle
       if (req.method === 'POST' && pathname === '/api/firehose/subscribe') {
+        if (!settings.previewMode) {
+          return sendPreviewDisabled(res, cookieHeaders);
+        }
         const body = await readJsonBody(req);
         if (body.active === false) {
           firehoseStream.stop();
@@ -700,12 +1023,7 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
       // 11. Isolated SIMULATED TIP STUDIO Scenario Runner
       if (req.method === 'POST' && pathname === '/api/sim/scenario') {
         if (!settings.previewMode) {
-          return sendJson(
-            res,
-            403,
-            { ok: false, error: 'Simulated Tip Studio is disabled when PREVIEW_MODE=false.' },
-            cookieHeaders,
-          );
+          return sendPreviewDisabled(res, cookieHeaders);
         }
         const body = await readJsonBody(req);
         const scenarioId = String(body.scenarioId || '');
@@ -760,6 +1078,9 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
 
       // 12. Reset Current Visitor's Isolated Simulation Session
       if (req.method === 'POST' && pathname === '/api/sim/reset') {
+        if (!settings.previewMode) {
+          return sendPreviewDisabled(res, cookieHeaders);
+        }
         db.clearSimSession(sid);
         const scope = `sim:${sid}`;
         if (queues.has(scope)) {
@@ -772,6 +1093,10 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
 
       return sendJson(res, 404, { ok: false, error: 'Not Found' }, cookieHeaders);
     } catch (err) {
+      if (res.headersSent) {
+        if (!res.writableEnded) res.end();
+        return;
+      }
       if (err?.message === 'PAYLOAD_TOO_LARGE') {
         return sendJson(res, 413, { ok: false, error: 'Payload too large' });
       }

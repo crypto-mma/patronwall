@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deriveTestPublicKey } from '../src/crypto/strkey.mjs';
 import { buildSupporterWall } from '../src/domain/streaks.mjs';
-import { CreatorHorizonStream } from '../src/horizon/client.mjs';
+import { CreatorHorizonStream, MainnetFirehoseStream } from '../src/horizon/client.mjs';
 import { PatronWallDb } from '../src/storage/db.mjs';
 
 const CREATOR = deriveTestPublicKey('db-creator');
@@ -186,4 +186,157 @@ test('CreatorHorizonStream uses saved cursor for silent REST backfill (never cur
   assert.equal(stream.getStatus().lastError, 'HORIZON_SSE_RATE_LIMITED_429');
 
   db.close();
+});
+
+test('P1-1: live queries isolate verified and recent events strictly by creator to_account', () => {
+  const db = new PatronWallDb(':memory:');
+  const creatorA = deriveTestPublicKey('creator-a');
+  const creatorB = deriveTestPublicKey('creator-b');
+  const now = new Date().toISOString();
+
+  db.recordLiveEvent({
+    txHash: 'tx_creator_a',
+    opId: '20001',
+    pagingToken: '20001',
+    ledger: 30238900,
+    fromAccount: FAN_1,
+    toAccount: creatorA,
+    amountStroops: '100000000',
+    displayMemo: 'For Creator A',
+    status: 'verified',
+    alertState: 'QUEUED_FOR_OBS',
+    createdAt: now,
+  });
+
+  db.recordLiveEvent({
+    txHash: 'tx_creator_b',
+    opId: '20002',
+    pagingToken: '20002',
+    ledger: 30238901,
+    fromAccount: FAN_2,
+    toAccount: creatorB,
+    amountStroops: '250000000',
+    displayMemo: 'For Creator B',
+    status: 'verified',
+    alertState: 'QUEUED_FOR_OBS',
+    createdAt: now,
+  });
+
+  const evA = db.getVerifiedEvents('live', null, 5000, creatorA);
+  const evB = db.getVerifiedEvents('live', null, 5000, creatorB);
+  const evEmpty = db.getVerifiedEvents('live', null, 5000, '');
+
+  assert.equal(evA.length, 1);
+  assert.equal(evA[0].to_account, creatorA);
+  assert.equal(evB.length, 1);
+  assert.equal(evB[0].to_account, creatorB);
+  assert.equal(evEmpty.length, 0);
+
+  const recA = db.getRecentEvents('live', null, 20, creatorA);
+  const recB = db.getRecentEvents('live', null, 20, creatorB);
+  assert.equal(recA.length, 1);
+  assert.equal(recA[0].tx_hash, 'tx_creator_a');
+  assert.equal(recB.length, 1);
+  assert.equal(recB[0].tx_hash, 'tx_creator_b');
+
+  db.close();
+});
+
+test('P1-2: upsertCursor enforces monotonic BigInt paging tokens and blocks regression', () => {
+  const db = new PatronWallDb(':memory:');
+  const creator = deriveTestPublicKey('cursor-monotonic');
+
+  assert.equal(
+    db.upsertCursor({
+      creatorAddress: creator,
+      lastPagingToken: '129873942394023937',
+      lastLedger: 30238900,
+      lastEventUtc: '2026-12-13T01:00:00Z',
+      status: 'LIVE',
+    }),
+    true,
+  );
+
+  // Stale / lower BigInt token must be ignored
+  assert.equal(
+    db.upsertCursor({
+      creatorAddress: creator,
+      lastPagingToken: '129873942394023900',
+      lastLedger: 30238800,
+      lastEventUtc: '2026-12-13T00:55:00Z',
+      status: 'LIVE',
+    }),
+    false,
+  );
+
+  // Equal token must be ignored
+  assert.equal(
+    db.upsertCursor({
+      creatorAddress: creator,
+      lastPagingToken: '129873942394023937',
+      lastLedger: 30238900,
+      lastEventUtc: '2026-12-13T01:00:00Z',
+      status: 'LIVE',
+    }),
+    false,
+  );
+
+  // Non-numeric 'now' cannot overwrite numeric cursor
+  assert.equal(
+    db.upsertCursor({
+      creatorAddress: creator,
+      lastPagingToken: 'now',
+      lastLedger: 0,
+      lastEventUtc: '2026-12-13T01:01:00Z',
+      status: 'LIVE',
+    }),
+    false,
+  );
+
+  // Strictly higher BigInt token (numeric comparison, not lexicographic) succeeds
+  assert.equal(
+    db.upsertCursor({
+      creatorAddress: creator,
+      lastPagingToken: '129873942394023938',
+      lastLedger: 30238905,
+      lastEventUtc: '2026-12-13T01:02:00Z',
+      status: 'LIVE',
+    }),
+    true,
+  );
+
+  const saved = db.getCursor(creator);
+  assert.equal(saved.lastPagingToken, '129873942394023938');
+  assert.equal(saved.lastLedger, 30238905);
+  db.close();
+});
+
+test('P2-2: MainnetFirehoseStream applies clean EOF backoff instead of tight-loop reconnecting', async () => {
+  const connectTimes = [];
+  const mockFetch = async () => {
+    connectTimes.push(performance.now());
+    // Immediately close SSE body cleanly (clean EOF)
+    const body = new ReadableStream({
+      start(controller) {
+        controller.close();
+      },
+    });
+    return { ok: true, status: 200, body };
+  };
+
+  const fh = new MainnetFirehoseStream({
+    horizonUrl: 'https://api.mainnet.minepi.com',
+    evaluateRecord: () => ({ accepted: false }),
+    fetchImpl: mockFetch,
+    eofBackoffMs: 120,
+  });
+
+  fh.start();
+  await new Promise((resolve) => setTimeout(resolve, 220));
+  fh.stop();
+
+  assert.ok(connectTimes.length >= 2, `Expected reconnect after backoff, got ${connectTimes.length} connects`);
+  assert.ok(connectTimes.length <= 3, `Expected backoff to prevent tight loop, got ${connectTimes.length} connects`);
+  const gapMs = connectTimes[1] - connectTimes[0];
+  assert.ok(gapMs >= 90, `Expected clean EOF backoff gap >= 90ms, got ${gapMs.toFixed(1)}ms`);
 });

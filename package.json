@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Voluntary Pi-Only Creator Tips, Open-Source Sponsorship & OBS Broadcast Studio (Zero-Secret, Non-Custodial, 0% Platform Fee)",
   "type": "module",
+  "license": "MIT",
   "private": true,
   "engines": {
     "node": ">=22.0.0"

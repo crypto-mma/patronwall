@@ -490,10 +490,14 @@
     renderScenarios(snap.scenarios);
     if (snap.firehose) renderFirehose(snap.firehose);
 
-    // Disable Simulated tab if PREVIEW_MODE=false
+    // Disable Simulated & Firehose controls if PREVIEW_MODE=false
     if (snap.previewMode === false) {
       els.tabSim.disabled = true;
       els.tabSim.title = 'Enable PREVIEW_MODE=true to run Simulated Tip Studio';
+      if (els.firehoseToggleBtn) {
+        els.firehoseToggleBtn.disabled = true;
+        els.firehoseToggleBtn.title = 'Enable PREVIEW_MODE=true to subscribe to Live Mainnet Firehose';
+      }
     }
   }
 
@@ -606,10 +610,117 @@
     els.settingsModal.hidden = true;
   }
 
+  // Client-side Zero-Secret guard (0-byte block before any network request)
+  const SECRET_SEED_RE = /(?:^|[^A-Za-z0-9])(S[A-Z2-7]{55})(?=$|[^A-Za-z0-9])/i;
+  const OUTER_WRAP_RE = /^[\s"'`“”‘’()[\]{}<>:;,.]+|[\s"'`“”‘’()[\]{}<>:;,.]+$/g;
+  const TOKEN_QUOTE_RE = /^["'`“”‘’()[\]{}]+|["'`“”‘’()[\]{}]+$/g;
+  const NUMBERED_ITEM_RE = /(?:^|[\s,;|])#?(\d{1,2})\s*[.):\-]\s*["'`“”‘’]?([A-Za-z]{3,10})["'`“”‘’]?(?=$|[\s,;|])/g;
+  const TITLE_PUNCT_RE = /[!?&/@%$+=]/;
+  const NON_MNEMONIC_PROSE_WORDS = new Set([
+    'the', 'for', 'with', 'from', 'this', 'that', 'your', 'our', 'their', 'into',
+    'onto', 'was', 'were', 'been', 'has', 'had', 'does', 'did', 'will', 'would',
+    'could', 'should', 'them', 'these', 'those', 'here', 'there', 'every', 'than',
+    'stream', 'streaming', 'streamer', 'streamers', 'broadcast', 'broadcasting',
+    'campaign', 'channel', 'creator', 'creators', 'studio', 'supporter', 'supporters',
+    'patronwall', 'overlay', 'overlays', 'obs', 'tips', 'tipping', 'fund', 'funding',
+    'goal', 'goals', 'live', 'coding', 'weekly', 'daily', 'monthly', 'community',
+    'microphone', 'camera', 'lighting', 'hardware', 'upgrade', 'charity', 'marathon',
+    'episode', 'hosting', 'mainnet', 'donate', 'podcast', 'youtube', 'twitch',
+    'discord', 'github', 'patreon', 'new', 'tools', 'builders', 'developers',
+  ]);
+
+  function clientContainsSecretSeed(input) {
+    if (typeof input !== 'string' || input.length < 56) return false;
+    if (SECRET_SEED_RE.test(input)) return true;
+    const unwrapped = input.replace(OUTER_WRAP_RE, '');
+    if (/^S[A-Z2-7]{55}$/i.test(unwrapped)) return true;
+    return SECRET_SEED_RE.test(unwrapped);
+  }
+
+  function clientContainsMnemonic(input) {
+    if (typeof input !== 'string') return false;
+    const trimmed = input.trim();
+    if (trimmed.length < 36) return false;
+
+    const numbered = [];
+    NUMBERED_ITEM_RE.lastIndex = 0;
+    let m;
+    while ((m = NUMBERED_ITEM_RE.exec(trimmed)) !== null) {
+      numbered.push(Number.parseInt(m[1], 10));
+    }
+    if (numbered.length === 12 || numbered.length === 24) {
+      let seq = true;
+      for (let i = 0; i < numbered.length; i += 1) {
+        if (numbered[i] !== i + 1) {
+          seq = false;
+          break;
+        }
+      }
+      if (seq) return true;
+    }
+
+    if (TITLE_PUNCT_RE.test(trimmed)) return false;
+
+    let candidate = trimmed.replace(/^["'`“”‘’()[\]{}]+|["'`“”‘’()[\]{}]+$/g, '').trim();
+    const labelMatch = /^[A-Za-z][A-Za-z0-9 _-]{1,32}:\s+([\s\S]+)$/.exec(candidate);
+    if (labelMatch) candidate = labelMatch[1].trim();
+
+    const denumbered = candidate.replace(/(?:^|[\s,;|])#?\d{1,2}\s*[.):\-]\s*/g, ' ');
+    const tokens = denumbered
+      .split(/[\s,;|]+/)
+      .map((t) => t.replace(TOKEN_QUOTE_RE, '').trim())
+      .filter(Boolean);
+
+    if (tokens.length !== 12 && tokens.length !== 24) return false;
+    const allLower = tokens.every((t) => /^[a-z]{3,9}$/.test(t));
+    const allUpper = !allLower && tokens.every((t) => /^[A-Z]{3,9}$/.test(t));
+    const firstCap =
+      !allLower &&
+      !allUpper &&
+      /^[A-Z][a-z]{2,8}$/.test(tokens[0]) &&
+      tokens.slice(1).every((t) => /^[a-z]{3,9}$/.test(t));
+    if (!allLower && !allUpper && !firstCap) return false;
+
+    let proseHits = 0;
+    for (let i = 0; i < tokens.length; i += 1) {
+      if (NON_MNEMONIC_PROSE_WORDS.has(tokens[i].toLowerCase())) proseHits += 1;
+    }
+    const maxAllowed = tokens.length === 24 ? 1 : 0;
+    return proseHits <= maxAllowed;
+  }
+
+  function checkSettingsFormForSecrets() {
+    if (!els.settingsForm) return null;
+    const fields = Array.from(els.settingsForm.querySelectorAll('input, textarea'));
+    for (const field of fields) {
+      const val = String(field.value || '').trim();
+      if (!val) continue;
+      if (clientContainsSecretSeed(val)) {
+        return 'Zero-Secret Policy (blocked locally, 0 bytes sent): Secret keys (S...) are strictly rejected. Enter only your public G... receive address.';
+      }
+      if (field === els.inCreator) {
+        const words = val.split(/\s+/).filter(Boolean);
+        if (words.length >= 2 || clientContainsMnemonic(val)) {
+          return 'Zero-Secret Policy (blocked locally, 0 bytes sent): Passphrases and 12/24-word recovery phrases are strictly rejected. Enter only your public G... receive address.';
+        }
+      } else if (clientContainsMnemonic(val)) {
+        return 'Zero-Secret Policy (blocked locally, 0 bytes sent): 12/24-word recovery phrases are strictly rejected across all settings fields.';
+      }
+    }
+    return null;
+  }
+
   async function handleSettingsSubmit(ev) {
     ev.preventDefault();
     els.settingsError.hidden = true;
     els.settingsSuccess.hidden = true;
+
+    const secretViolation = checkSettingsFormForSecrets();
+    if (secretViolation) {
+      els.settingsError.textContent = secretViolation;
+      els.settingsError.hidden = false;
+      return;
+    }
 
     try {
       const res = await apiPost('/api/settings', {
@@ -720,30 +831,31 @@
       } catch {}
     });
 
-    state.simEs = new EventSource('/api/overlay/stream?mode=sim');
-    state.simEs.addEventListener('snapshot', (ev) => {
-      try {
-        state.simSnapshot = JSON.parse(ev.data);
-        if (currentMode() === 'sim') renderActiveView();
-      } catch {}
-    });
-    state.simEs.addEventListener('queue', (ev) => {
-      try {
-        const q = JSON.parse(ev.data);
-        if (state.simSnapshot) state.simSnapshot.queue = q;
-        if (currentMode() === 'sim') renderQueue(q);
-      } catch {}
-    });
+    if (state.liveSnapshot && state.liveSnapshot.previewMode !== false) {
+      state.simEs = new EventSource('/api/overlay/stream?mode=sim');
+      state.simEs.addEventListener('snapshot', (ev) => {
+        try {
+          state.simSnapshot = JSON.parse(ev.data);
+          if (currentMode() === 'sim') renderActiveView();
+        } catch {}
+      });
+      state.simEs.addEventListener('queue', (ev) => {
+        try {
+          const q = JSON.parse(ev.data);
+          if (state.simSnapshot) state.simSnapshot.queue = q;
+          if (currentMode() === 'sim') renderQueue(q);
+        } catch {}
+      });
+    }
   }
 
   async function init() {
     bindEvents();
-    const [liveRes, simRes] = await Promise.all([
-      fetch('/api/state?mode=live', { credentials: 'same-origin' }).then((r) => r.json()),
-      fetch('/api/state?mode=sim', { credentials: 'same-origin' }).then((r) => r.json()),
-    ]);
+    const liveRes = await fetch('/api/state?mode=live', { credentials: 'same-origin' }).then((r) => r.json());
     state.liveSnapshot = liveRes;
-    state.simSnapshot = simRes;
+    if (liveRes && liveRes.previewMode !== false) {
+      state.simSnapshot = await fetch('/api/state?mode=sim', { credentials: 'same-origin' }).then((r) => r.json());
+    }
     renderActiveView();
     connectStreams();
   }

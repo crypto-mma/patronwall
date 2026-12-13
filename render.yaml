@@ -16,6 +16,8 @@ services:
         value: "https://api.mainnet.minepi.com"
       - key: PREVIEW_MODE
         value: "true"
+      - key: PUBLIC_PREVIEW_READONLY
+        value: "true"
       - key: CAMPAIGN_TITLE
         value: "PatronWall Live Broadcast Preview"
       - key: GOAL_TARGET_PI

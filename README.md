@@ -65,12 +65,12 @@ Pi Mainnet Horizon (https://api.mainnet.minepi.com)
 
 Full machine-readable telemetry lives in [`bench/results.json`](bench/results.json) and [`bench/baseline.md`](bench/baseline.md).
 
-- **Part A (Live Pi Mainnet Horizon SSE, `?join=transactions`):** Captured `5` live mainnet frames in `280.7ms` with `5/5` joined transaction objects and verified `Last-Event-ID` cursor replay (`cursorReplayVerified: true`, `0` duplicate overlaps).
-- **Part B (Live Pi Mainnet Census, `n = 1,000`):** Paginated ledgers `30238632..30238673` (`2026-12-13T01:47:54Z` to `2026-12-13T01:51:19Z`): `997` native payments, `3` `create_account`, `2` dust `<= 0.001 Pi` (`0.2%`), `0` phishing/URL memos (`0%`), and `996` no-memo payments (`99.6%`). Comparing this quiet window against our earlier `2026-12-13` mainnet probe at ledger `30238304` (where a `0.0003140 Pi` `www.pigcv.net` spam wave spiked to `54%` of a 100-payment window) demonstrates how abruptly Pi Mainnet spam and memo ratios swing across minutes, making an always-armed Broadcast Shield essential for live broadcasts.
+- **Part A (Live Pi Mainnet Horizon SSE, `?join=transactions`):** Captured `5` live mainnet frames in `612ms` (ledger `30238954`) with `5/5` joined transaction objects and verified `Last-Event-ID` cursor replay (`cursorReplayVerified: true`, `2` replayed frames, `0` duplicate overlaps).
+- **Part B (Live Pi Mainnet Census, `n = 1,000`):** Paginated ledgers `30238908..30238953` (`2026-12-13T02:10:54Z` to `2026-12-13T02:14:39Z`): `994` native payments, `6` `create_account`, `116` dust `<= 0.001 Pi` (`11.67%`, including `65` exact `0.0003140 Pi` transfers), `65` phishing/URL memos (`6.5%`), `912` no-memo operations (`91.2%`), and `88` non-empty memos (`8.8%`). All figures match [`bench/results.json`](bench/results.json) 1:1.
 - **Part C (`SIMULATED` 150-Event Deterministic Mixed Harness):**
   - `0 / 150 (0%)` false broadcast exposures across `45` normal tips, `10` multi-op transactions, `10` below-threshold micro-tips, `10` self-transfers, `10` `create_account` ops, `40` `0.0003140 Pi` `www.pigcv.net` spam events, `10` XSS/URL injection payloads, and `15` reconnect cursor `(tx_hash, op_id)` duplicates.
   - Exact `BigInt` ledger reconciliation: `980,000,000` stroops (`98.00 Pi`).
-  - End-to-end SSE-to-overlay alert latency across `65` emitted alerts: **`p50 = 1.368ms`**, **`p95 = 2.618ms`** (target `<= 150ms`).
+  - End-to-end SSE-to-overlay alert latency across `65` emitted alerts: **`p50 = 1.285ms`**, **`p95 = 2.429ms`**, **`max = 3.651ms`** (target `<= 150ms`).
 
 ---
 
@@ -90,7 +90,7 @@ npm start
 ### Verification Commands
 
 ```bash
-npm test              # 25 unit & integration tests (node:test)
+npm test              # 39 unit & integration tests (node:test)
 make lint-hygiene     # Scans all git-tracked files for zero violations
 make bench            # Live Pi Mainnet SSE + 1,000-payment census + 150-event harness
 ```

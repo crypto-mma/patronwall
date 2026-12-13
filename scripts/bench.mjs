@@ -295,7 +295,7 @@ async function runPartBMainnetCensus(targetCount) {
     nonEmptyMemoCount,
     nonEmptyMemoPercent: pct(nonEmptyMemoCount, total),
     windowVarianceNote:
-      'Mainnet dust/phishing waves and no-memo ratios swing sharply by time window (e.g. from 54% pigcv.net spam bursts to quiet no-memo windows within minutes).',
+      'Mainnet dust, phishing-URL memo, and no-memo ratios vary across ledger windows; PatronWall keeps its 5-Layer Broadcast Shield permanently armed across both quiet and bursty traffic.',
   };
 
   console.log(

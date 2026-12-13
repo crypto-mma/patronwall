@@ -249,17 +249,19 @@ export class CreatorHorizonStream extends EventEmitter {
         for (const record of records) {
           const meta = extractHorizonMeta(record);
           await this.onPayment(record, { isBackfill: true });
-          cursor = meta.pagingToken;
-          totalBackfilled += 1;
-          this.db.upsertCursor({
+          const updated = this.db.upsertCursor({
             creatorAddress: this.creatorAddress,
-            lastPagingToken: cursor,
+            lastPagingToken: meta.pagingToken,
             lastLedger: meta.ledger,
             lastEventUtc: meta.createdAt,
             status: 'BACKFILLING',
           });
-          this.state.lastPagingToken = cursor;
-          if (meta.ledger > 0) this.state.lastLedger = meta.ledger;
+          if (updated) {
+            cursor = meta.pagingToken;
+            this.state.lastPagingToken = cursor;
+          }
+          totalBackfilled += 1;
+          if (meta.ledger > this.state.lastLedger) this.state.lastLedger = meta.ledger;
           this.state.lastEventUtc = meta.createdAt;
         }
 
@@ -357,16 +359,18 @@ export class CreatorHorizonStream extends EventEmitter {
         const meta = extractHorizonMeta(record);
         const token = id || meta.pagingToken;
         if (token) {
-          this.db.upsertCursor({
+          const updated = this.db.upsertCursor({
             creatorAddress: this.creatorAddress,
             lastPagingToken: token,
             lastLedger: meta.ledger,
             lastEventUtc: new Date().toISOString(),
             status: 'LIVE',
           });
-          this.state.lastPagingToken = token;
+          if (updated) {
+            this.state.lastPagingToken = token;
+          }
         }
-        if (meta.ledger > 0) this.state.lastLedger = meta.ledger;
+        if (meta.ledger > this.state.lastLedger) this.state.lastLedger = meta.ledger;
         this.state.lastEventUtc = new Date().toISOString();
         this.emit('status', this.getStatus());
 
@@ -391,17 +395,26 @@ export class CreatorHorizonStream extends EventEmitter {
  * Completely isolated from the creator's SQLite ledger and Simulated Tip Studio.
  */
 export class MainnetFirehoseStream extends EventEmitter {
-  constructor({ horizonUrl, evaluateRecord, fetchImpl = fetch, idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS }) {
+  constructor({
+    horizonUrl,
+    evaluateRecord,
+    fetchImpl = fetch,
+    idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS,
+    eofBackoffMs = 1500,
+  }) {
     super();
     this.horizonUrl = horizonUrl.replace(/\/+$/, '');
     this.evaluateRecord = evaluateRecord;
     this.fetchImpl = fetchImpl;
     this.idleTimeoutMs = idleTimeoutMs;
+    this.eofBackoffMs = eofBackoffMs;
 
     this.active = false;
     this.abortController = null;
     this.retryTimer = null;
+    this.retryResolve = null;
     this.retryCount = 0;
+    this.cleanEofCount = 0;
 
     this.resetStats();
   }
@@ -433,6 +446,7 @@ export class MainnetFirehoseStream extends EventEmitter {
     if (this.active) return;
     this.active = true;
     this.retryCount = 0;
+    this.cleanEofCount = 0;
     this.stats.status = 'CONNECTING';
     this.stats.lastError = null;
     this.emit('update', this.getSnapshot());
@@ -444,6 +458,11 @@ export class MainnetFirehoseStream extends EventEmitter {
     if (this.retryTimer) {
       clearTimeout(this.retryTimer);
       this.retryTimer = null;
+    }
+    if (this.retryResolve) {
+      const done = this.retryResolve;
+      this.retryResolve = null;
+      done();
     }
     if (this.abortController) {
       this.abortController.abort();
@@ -490,6 +509,7 @@ export class MainnetFirehoseStream extends EventEmitter {
             if (!record || typeof record !== 'object' || !record.type) return;
 
             const meta = extractHorizonMeta(record);
+            this.cleanEofCount = 0;
             if (id || meta.pagingToken) lastToken = id || meta.pagingToken;
             if (meta.ledger > 0) this.stats.lastLedger = meta.ledger;
             this.stats.lastEventUtc = new Date().toISOString();
@@ -542,6 +562,15 @@ export class MainnetFirehoseStream extends EventEmitter {
             this.emit('update', this.getSnapshot());
           },
         });
+
+        if (!this.active) return;
+        // Clean EOF backoff to prevent tight reconnect loops
+        this.cleanEofCount += 1;
+        const eofDelayMs = Math.min(
+          MAX_BACKOFF_MS,
+          this.eofBackoffMs * Math.pow(2, Math.min(this.cleanEofCount - 1, 3)),
+        );
+        await this.#sleep(eofDelayMs);
       } catch (err) {
         if (!this.active || (signal.aborted && err?.name === 'AbortError')) return;
         this.retryCount += 1;
@@ -550,14 +579,20 @@ export class MainnetFirehoseStream extends EventEmitter {
         this.emit('update', this.getSnapshot());
 
         const delayMs = Math.min(MAX_BACKOFF_MS, BASE_BACKOFF_MS * Math.pow(2, Math.min(this.retryCount - 1, 4)));
-        await new Promise((resolve) => {
-          this.retryTimer = setTimeout(() => {
-            this.retryTimer = null;
-            resolve();
-          }, delayMs);
-          if (typeof this.retryTimer.unref === 'function') this.retryTimer.unref();
-        });
+        await this.#sleep(delayMs);
       }
     }
+  }
+
+  #sleep(ms) {
+    return new Promise((resolve) => {
+      this.retryResolve = resolve;
+      this.retryTimer = setTimeout(() => {
+        this.retryTimer = null;
+        this.retryResolve = null;
+        resolve();
+      }, ms);
+      if (typeof this.retryTimer.unref === 'function') this.retryTimer.unref();
+    });
   }
 }

@@ -4,6 +4,8 @@ import {
   computeGoalProgress,
   formatStroopsDisplay,
   formatStroopsExact,
+  MAX_PI_AMOUNT,
+  MAX_STROOPS,
   parsePiToStroops,
   STROOPS_PER_PI,
 } from '../src/domain/stroops.mjs';
@@ -44,4 +46,31 @@ test('computes goal progress with exact integer BigInt arithmetic', () => {
   const over = computeGoalProgress(6_000_000_000n, 5_000_000_000n);
   assert.equal(over.percentDisplay, '120.0');
   assert.equal(over.clampedPercent, 100);
+});
+
+test('P0-4: enforces 100,000,000,000 Pi max cap and prevents Infinity/NaN/null in computeGoalProgress', () => {
+  assert.equal(MAX_PI_AMOUNT, 100_000_000_000n);
+  assert.equal(MAX_STROOPS, 1_000_000_000_000_000_000n);
+
+  // Exact cap allowed
+  assert.equal(parsePiToStroops('100000000000'), MAX_STROOPS);
+  assert.equal(parsePiToStroops('100000000000.0000000'), MAX_STROOPS);
+  assert.equal(parsePiToStroops(MAX_STROOPS), MAX_STROOPS);
+
+  // Anything above cap or scientific notation rejected
+  assert.throws(() => parsePiToStroops('100000000000.0000001'));
+  assert.throws(() => parsePiToStroops('100000000001'));
+  assert.throws(() => parsePiToStroops(`1${'0'.repeat(160)}`));
+  assert.throws(() => parsePiToStroops('1e160'));
+  assert.throws(() => parsePiToStroops(1e160));
+  assert.throws(() => parsePiToStroops(MAX_STROOPS + 1n));
+
+  // Extreme BigInt progress never yields Infinity, NaN, or JSON null
+  const huge = computeGoalProgress(10n ** 400n, 1n);
+  assert.equal(Number.isFinite(huge.percentNumber), true);
+  assert.equal(Number.isFinite(huge.clampedPercent), true);
+  assert.equal(huge.clampedPercent, 100);
+  const serialized = JSON.parse(JSON.stringify(huge));
+  assert.equal(typeof serialized.percentNumber, 'number');
+  assert.equal(typeof serialized.clampedPercent, 'number');
 });

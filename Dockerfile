@@ -7,7 +7,7 @@ ENV HOST=0.0.0.0
 ENV PORT=8080
 ENV DATA_DIR=/data
 
-COPY package.json ./
+COPY package.json LICENSE PRIVACY.md TERMS.md ./
 COPY src ./src
 COPY public ./public
 
