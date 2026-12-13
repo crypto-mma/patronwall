@@ -19,11 +19,11 @@ terms_url: https://patronwall-preview.onrender.com/terms
 
 demo_video:
   max_duration_seconds: 180
-  measured_duration_seconds: 160.0
+  measured_duration_seconds: 156.8
   resolution: "1920x1080"
   fps: 30
   status: "uploaded_unlisted"
-  url: https://youtu.be/1RJCqeD8XVE
+  url: https://youtu.be/x7_T8VE4hJE
 
 visual_assets:
   logo: logo-1024x1024.png
@@ -35,3 +35,13 @@ visual_assets:
     - shot-2-safety-1440.png
     - shot-3-streaks-1440.png
     - shot-4-mobile-390.png
+
+ultra_assets:
+  edition: "v1.1.0-flow-ultra-hybrid"
+  composition: "8s studio hook + real v1.1.0 UI recording"
+  thumbnail: "2K studio plate cropped to 1280x720"
+  resolution: "1920x1080"
+  fps: 30
+  duration_seconds: 156.8
+  zero_watermark: true
+  zero_ai_text: true
