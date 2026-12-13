@@ -15,7 +15,13 @@ import { fileURLToPath } from 'node:url';
 import { parseBannedWords, serializeRuntimeSettings } from '../config.mjs';
 import { shortenAddress, validatePublicKey } from '../crypto/strkey.mjs';
 import { detectSecretMaterial } from '../crypto/zero-secret.mjs';
-import { buildScenarioEvents, SCENARIO_CATALOG, SIM_CREATOR_ADDRESS } from '../domain/scenarios.mjs';
+import {
+  buildBootstrapEvents,
+  buildScenarioEvents,
+  lookupSimHandle,
+  SCENARIO_CATALOG,
+  SIM_CREATOR_ADDRESS,
+} from '../domain/scenarios.mjs';
 import { evaluatePaymentShield } from '../domain/shield.mjs';
 import { buildSupporterWall } from '../domain/streaks.mjs';
 import { computeGoalProgress, formatStroopsDisplay, formatStroopsExact, parsePiToStroops } from '../domain/stroops.mjs';
@@ -168,19 +174,19 @@ function renderLegalHtmlPage(title, markdownText) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(title)} | PatronWall</title>
   <style>
-    :root { --bg: #0F172A; --surface: #1E293B; --border: #334155; --cyan: #22D3EE; --text: #F8FAFC; --muted: #94A3B8; }
+    :root { --bg: #09090B; --surface: #111114; --border: #27272A; --accent: #EF4444; --text: #FAFAFA; --muted: #A1A1AA; }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.65; padding: 32px 16px; }
     .wrap { max-width: 820px; margin: 0 auto; }
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 28px; }
     h1 { margin: 0 0 12px; font-size: 26px; }
-    h2 { margin: 24px 0 8px; font-size: 17px; color: var(--cyan); }
-    p, li { color: #CBD5E1; font-size: 14px; }
+    h2 { margin: 24px 0 8px; font-size: 17px; color: var(--text); }
+    p, li { color: #D4D4D8; font-size: 14px; }
     ul { padding-left: 20px; }
-    code { background: #0B1326; border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--text); }
+    code { background: #18181B; border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--text); }
     .nav { display: flex; gap: 16px; margin-bottom: 16px; font-size: 13px; }
-    a { color: var(--cyan); text-decoration: none; }
-    a:hover { text-decoration: underline; }
+    a { color: #FAFAFA; text-decoration: none; border-bottom: 1px solid #3F3F46; padding-bottom: 1px; }
+    a:hover { border-bottom-color: var(--accent); color: #FCA5A5; }
   </style>
 </head>
 <body>
@@ -368,9 +374,16 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
     const liveCreatorFilter = normalizedMode === 'live' ? settings.creatorAddress || '' : null;
     const queue = getOrCreateQueue(scope);
     const verifiedEvents = db.getVerifiedEvents(normalizedMode, sid, 5000, liveCreatorFilter);
-    const wall = buildSupporterWall(verifiedEvents, {
+    const wallRaw = buildSupporterWall(verifiedEvents, {
       tierThresholds: settings.tierThresholds,
     });
+    const wall = {
+      ...wallRaw,
+      supporters: wallRaw.supporters.map((s) => ({
+        ...s,
+        senderHandle: normalizedMode === 'sim' ? lookupSimHandle(s.address) : '',
+      })),
+    };
     const goal = computeGoalProgress(BigInt(wall.totalRolling30dStroops), settings.goalTargetStroops);
     const shield = db.getShieldSummary(scope);
     const recentEvents = db.getRecentEvents(normalizedMode, sid, 20, liveCreatorFilter).map((row) => ({
@@ -380,6 +393,7 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
       ledger: row.ledger,
       from: row.from_account,
       shortFrom: shortenAddress(row.from_account),
+      senderHandle: normalizedMode === 'sim' ? lookupSimHandle(row.from_account) : '',
       amountStroops: row.amount_stroops,
       amountPi: formatStroopsDisplay(BigInt(row.amount_stroops)),
       displayMemo: row.display_memo,
@@ -395,6 +409,7 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
     const tickerItems = verifiedEvents.slice(0, 12).map((ev) => ({
       txHash: ev.tx_hash,
       shortFrom: shortenAddress(ev.from_account),
+      senderHandle: normalizedMode === 'sim' ? lookupSimHandle(ev.from_account) : '',
       amountPi: formatStroopsDisplay(BigInt(ev.amount_stroops)),
       displayMemo: ev.display_memo,
       createdAt: ev.created_at,
@@ -488,6 +503,7 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
           opId: meta.opId,
           from: record.from,
           shortFrom: shortenAddress(record.from),
+          senderHandle: mode === 'sim' ? lookupSimHandle(record.from) : '',
           amountStroops: verdict.amountStroops.toString(),
           amountPi: formatStroopsDisplay(verdict.amountStroops),
           displayMemo: verdict.displayMemo,
@@ -608,7 +624,7 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
           {
             ok: true,
             service: 'patronwall',
-            version: '1.0.1',
+            version: '1.1.0',
             previewMode: settings.previewMode,
             publicPreviewReadonly: Boolean(settings.publicPreviewReadonly),
             streamStatus: h.status,
@@ -1022,6 +1038,34 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
       }
 
       // 11. Isolated SIMULATED TIP STUDIO Scenario Runner
+      if (req.method === 'POST' && pathname === '/api/sim/bootstrap') {
+        if (!settings.previewMode) {
+          return sendPreviewDisabled(res, cookieHeaders);
+        }
+        const scope = `sim:${sid}`;
+        const existing = db.getVerifiedEvents('sim', sid, 1);
+        let seeded = false;
+        if (existing.length === 0) {
+          const bundle = buildBootstrapEvents();
+          for (const rec of bundle.records) {
+            ingestPaymentRecord(rec, {
+              mode: 'sim',
+              sid,
+              isBackfill: bundle.isBackfill,
+            });
+          }
+          seeded = true;
+        } else {
+          const q = getOrCreateQueue(scope);
+          if (!q.current && !q.paused && q.lastPlayed) {
+            q.replay();
+          }
+        }
+        const simState = buildScopeState('sim', sid);
+        broadcastToScope(scope, 'snapshot', simState);
+        return sendJson(res, 200, { ok: true, seeded, state: simState }, cookieHeaders);
+      }
+
       if (req.method === 'POST' && pathname === '/api/sim/scenario') {
         if (!settings.previewMode) {
           return sendPreviewDisabled(res, cookieHeaders);

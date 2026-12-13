@@ -3,326 +3,425 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PatronWall | OBS Broadcast Shield Studio</title>
+  <title>PatronWall | Live Pi Tip Overlays for OBS</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <!-- Slim Top Broadcast Bar -->
+  <!-- Broadcast Studio Header -->
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="topbar-left">
-        <div class="brand">
+      <div class="topbar-main">
+        <a id="brand-home-link" href="#control-room" class="brand" data-nav-tab="control-room">
           <div class="brand-mark" aria-hidden="true">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-              <path d="M9 12l2 2 4-4"/>
-            </svg>
+            <span class="brand-ring"></span>
+            <span class="brand-dot"></span>
           </div>
           <div class="brand-text">
-            <span class="brand-title">PatronWall</span>
-            <span class="brand-sub">OBS Broadcast Shield Studio · 0% Fee · Zero-Secret</span>
+            <div class="brand-title-row">
+              <span class="brand-title">PatronWall</span>
+              <span class="on-air-chip"><span class="on-air-dot" aria-hidden="true"></span>ON AIR</span>
+            </div>
+            <span class="brand-sub">Live Pi tip overlays for OBS Studio</span>
           </div>
-        </div>
-        <nav class="topnav" aria-label="Studio sections">
-          <a href="#stage" class="is-active">Control Room</a>
-          <a href="#telemetry">Shield Telemetry</a>
-          <a href="#streak-wall">Streak Wall</a>
-          <a href="#qr-export">QR Export</a>
-        </nav>
-      </div>
+        </a>
 
-      <div class="topbar-right">
-        <div id="horizon-status-pill" class="status-pill is-idle" title="Horizon Native SSE Telemetry">
-          <span class="pulse-dot"></span>
-          <span id="horizon-status-text">HORIZON STANDBY</span>
-        </div>
-        <div id="top-mode-pill" class="mode-pill">LIVE MAINNET FIREHOSE (READ-ONLY)</div>
-        <button id="open-settings-btn" type="button" class="btn btn-sm" title="Configure Creator Public Key G..., Goal Target, and Broadcast Shield">
+        <button id="open-settings-btn" type="button" class="btn btn-sm btn-subtle">
           <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3"/>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
           </svg>
-          <span>Go On Air</span>
-        </button>
-        <button id="top-panic-btn" type="button" class="btn btn-sm btn-panic">
-          <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
-            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
-            <line x1="1" y1="1" x2="23" y2="23"/>
-          </svg>
-          <span id="top-panic-label">Panic Hide</span>
+          <span>Stream Settings</span>
         </button>
       </div>
+
+      <nav class="topnav" role="tablist" aria-label="Studio views">
+        <button id="nav-control-room" type="button" class="nav-tab is-active" role="tab" aria-selected="true" data-view="control-room">Control Room</button>
+        <button id="nav-safety" type="button" class="nav-tab" role="tab" aria-selected="false" data-view="safety">Safety</button>
+        <button id="nav-streak-wall" type="button" class="nav-tab" role="tab" aria-selected="false" data-view="streak-wall">Streak Wall</button>
+        <button id="nav-qr-export" type="button" class="nav-tab" role="tab" aria-selected="false" data-view="qr-export">QR &amp; Export</button>
+      </nav>
     </div>
   </header>
 
-  <!-- Explicit Degraded Stream Banner (never reports fake healthy state) -->
+  <!-- Explicit Degraded Stream Banner (shown only if live stream disconnects) -->
   <div id="degraded-banner" class="degraded-banner" hidden role="alert">
     <div class="degraded-inner">
-      <span class="degraded-title">HORIZON STREAM DEGRADED</span>
-      <span id="degraded-detail" class="mono">Reconnecting with exponential backoff...</span>
+      <span class="degraded-title">Live stream reconnecting</span>
+      <span id="degraded-detail" class="degraded-detail">Retrying connection with cursor backfill...</span>
     </div>
   </div>
 
-  <!-- Mobile Sticky Emergency Control Strip -->
-  <section class="mobile-emergency-strip" aria-label="Mobile emergency broadcast controls">
-    <button id="mobile-panic-btn" type="button" class="btn btn-panic" style="width:100%;">
-      <span id="mobile-panic-label">PANIC HIDE OVERLAY</span>
-    </button>
-    <div class="mobile-emergency-sub">
-      <button id="mobile-skip-btn" type="button" class="btn btn-sm">Skip Alert</button>
-      <button id="mobile-pause-btn" type="button" class="btn btn-sm">Pause Queue</button>
-    </div>
-  </section>
-
-  <!-- Main Broadcast Control Room Canvas -->
+  <!-- Main Studio Workspace -->
   <main class="canvas">
-    <!-- HERO: 16:9 Live Stream Stage Preview (8 cols) + FIFO & Mode Deck Sidecar (4 cols) -->
-    <section id="stage" class="hero-grid">
-      <!-- 16:9 Live Stream Stage Preview -->
-      <div class="deck-card stage-frame">
-        <div class="stage-toolbar">
-          <div class="toolbar-group" role="group" aria-label="Stage preview background">
-            <span class="toolbar-label">Stage BG:</span>
-            <button id="bg-btn-dark" type="button" class="btn btn-sm btn-ghost is-active" data-stage-bg="dark">Dark Stream</button>
-            <button id="bg-btn-chroma" type="button" class="btn btn-sm btn-ghost" data-stage-bg="chroma">Chroma Green</button>
-            <button id="bg-btn-grid" type="button" class="btn btn-sm btn-ghost" data-stage-bg="grid">Transparent Grid</button>
-          </div>
-          <div class="toolbar-group">
-            <select id="obs-route-select" class="obs-select" aria-label="Select OBS Browser Source route">
-              <option value="/overlay/alerts">/overlay/alerts</option>
-              <option value="/overlay/goal">/overlay/goal</option>
-              <option value="/overlay/ticker">/overlay/ticker</option>
-            </select>
-            <button id="copy-obs-btn" type="button" class="btn btn-sm">
-              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-              </svg>
-              <span id="copy-obs-label">Copy OBS URL</span>
-            </button>
-            <button id="stage-panic-btn" type="button" class="btn btn-sm btn-panic">
-              <span id="stage-panic-label">PANIC HIDE OVERLAY</span>
-            </button>
-          </div>
+    <!-- TAB 1: CONTROL ROOM (Default Live Broadcast Stage) -->
+    <section id="view-control-room" class="view-panel" role="tabpanel" aria-labelledby="nav-control-room">
+      <!-- Slim Source Bar above Stage -->
+      <div class="source-bar">
+        <div class="source-status">
+          <span id="source-dot" class="live-dot" aria-hidden="true"></span>
+          <span id="source-title" class="source-title">Live Demo Broadcast</span>
+          <span id="source-sub" class="source-sub">Auto-streaming supporter tips onto the OBS stage</span>
         </div>
-
-        <!-- 16:9 Monitor Rendering Real Live OBS Overlays -->
-        <div id="obs-monitor" class="stage-monitor">
-          <div class="stage-route-pill">LIVE OBS SOURCES · /overlay/alerts · /overlay/goal · /overlay/ticker</div>
-          <iframe id="stage-iframe-goal" class="stage-iframe stage-iframe-goal" title="OBS Goal Bar Preview" src="/overlay/goal?embed=1&amp;mode=live"></iframe>
-          <iframe id="stage-iframe-alerts" class="stage-iframe stage-iframe-alerts" title="OBS Alerts Preview" src="/overlay/alerts?embed=1&amp;mode=live"></iframe>
-          <iframe id="stage-iframe-ticker" class="stage-iframe stage-iframe-ticker" title="OBS Supporter Ticker Preview" src="/overlay/ticker?embed=1&amp;mode=live"></iframe>
-
-          <div id="panic-veil" class="panic-veil" hidden>
-            <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="#FCA5A5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
-              <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
-              <line x1="1" y1="1" x2="23" y2="23"/>
-            </svg>
-            <div class="panic-veil-title">OVERLAYS PANIC-HIDDEN</div>
-            <div class="panic-veil-sub">All connected OBS Browser Sources (/overlay/alerts, /overlay/goal, /overlay/ticker) are muted immediately via SSE. Click Panic Hide to restore.</div>
-          </div>
-        </div>
-
-        <div class="stage-footer">
-          <span id="stage-mode-caption">STAGE FEED: LIVE CREATOR OVERLAYS</span>
-          <span id="stage-goal-caption">GOAL: 0.00 / 500.00 Pi (0.0%)</span>
+        <div class="source-actions">
+          <button id="mode-toggle-btn" type="button" class="mode-toggle-btn">
+            <span id="mode-toggle-label">Switch to Live Mainnet</span>
+          </button>
         </div>
       </div>
 
-      <!-- Right Sidecar: Serial FIFO Alert Queue & Mode Deck -->
-      <aside class="deck-card sidecar">
-        <!-- Serial FIFO Queue Controls -->
-        <div class="fifo-panel">
-          <div class="section-head">
-            <h2 class="section-title">Serial FIFO Queue</h2>
-            <span id="fifo-meta" class="mono" style="font-size:11px;color:var(--cyan);">0 QUEUED · 5.0s</span>
-          </div>
-          <div class="now-playing-box">
-            <div class="now-playing-row">
-              <span id="fifo-now-playing" class="now-playing-label">STANDBY · Broadcast Shield Armed</span>
-              <span id="fifo-state-tag" class="mono" style="font-size:11px;color:var(--text-muted);">ON AIR</span>
+      <!-- Hero Grid: 16:9 Live Broadcast Stage + Compact On-Air Queue Sidecar -->
+      <div class="hero-grid">
+        <!-- 16:9 Live Broadcast Stage -->
+        <div class="studio-card stage-frame">
+          <div class="stage-toolbar">
+            <div class="segmented" role="group" aria-label="Stage background">
+              <button id="bg-btn-dark" type="button" class="seg-btn is-active" data-stage-bg="dark">Dark</button>
+              <button id="bg-btn-chroma" type="button" class="seg-btn" data-stage-bg="chroma">Chroma</button>
+              <button id="bg-btn-grid" type="button" class="seg-btn" data-stage-bg="grid">Grid</button>
             </div>
-            <div class="progress-track">
-              <div id="fifo-progress" class="progress-fill"></div>
+            <div class="toolbar-right">
+              <select id="obs-route-select" class="obs-select" aria-label="OBS Browser Source route">
+                <option value="/overlay/alerts">/overlay/alerts</option>
+                <option value="/overlay/goal">/overlay/goal</option>
+                <option value="/overlay/ticker">/overlay/ticker</option>
+              </select>
+              <button id="copy-obs-btn" type="button" class="btn btn-sm">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+                <span id="copy-obs-label">Copy OBS URL</span>
+              </button>
             </div>
           </div>
-          <div class="fifo-actions">
-            <button id="btn-skip" type="button" class="btn btn-sm">Skip</button>
-            <button id="btn-replay" type="button" class="btn btn-sm">Replay</button>
-            <button id="btn-pause" type="button" class="btn btn-sm">Pause Queue</button>
+
+          <!-- 16:9 Broadcast Monitor with Single Fixed Top-Right Panic Hide -->
+          <div id="obs-monitor" class="stage-monitor">
+            <button id="stage-panic-btn" type="button" class="stage-panic-btn" aria-pressed="false">
+              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                <line x1="1" y1="1" x2="23" y2="23"/>
+              </svg>
+              <span id="stage-panic-label">Panic Hide</span>
+            </button>
+
+            <iframe id="stage-iframe-goal" class="stage-iframe stage-iframe-goal" title="OBS Goal Bar Preview" src="/overlay/goal?embed=1&amp;mode=sim"></iframe>
+            <iframe id="stage-iframe-alerts" class="stage-iframe stage-iframe-alerts" title="OBS Alerts Preview" src="/overlay/alerts?embed=1&amp;mode=sim"></iframe>
+            <iframe id="stage-iframe-ticker" class="stage-iframe stage-iframe-ticker" title="OBS Supporter Ticker Preview" src="/overlay/ticker?embed=1&amp;mode=sim"></iframe>
+
+            <div id="panic-veil" class="panic-veil" hidden>
+              <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="#FCA5A5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                <line x1="1" y1="1" x2="23" y2="23"/>
+              </svg>
+              <div class="panic-veil-title">Overlays hidden</div>
+              <div class="panic-veil-sub">All connected OBS Browser Sources are muted right now. Click Restore Overlays at the top right to resume.</div>
+            </div>
+          </div>
+
+          <div class="stage-footer">
+            <span id="stage-mode-caption">Live preview of OBS alerts, goal bar, and supporter ticker</span>
+            <span id="stage-goal-caption" class="stage-goal-caption">Goal: 75.00 / 500.00 Pi (15.0%)</span>
           </div>
         </div>
 
-        <!-- Mode Deck: LIVE MAINNET FIREHOSE vs SIMULATED TIP STUDIO -->
-        <div class="mode-deck">
-          <div class="mode-tabs" role="tablist" aria-label="Studio workspace mode">
-            <button id="tab-firehose" type="button" class="mode-tab is-active" role="tab" aria-selected="true">LIVE MAINNET FIREHOSE</button>
-            <button id="tab-sim" type="button" class="mode-tab" role="tab" aria-selected="false">SIMULATED TIP STUDIO</button>
-          </div>
-
-          <!-- Tab 1: LIVE MAINNET FIREHOSE (READ-ONLY) -->
-          <div id="panel-firehose" class="mode-panel" role="tabpanel">
-            <div class="sub-box">
-              <div class="section-head">
-                <span class="badge-tag tag-cyan">READ-ONLY HORIZON SSE</span>
-                <span class="badge-tag tag-slate">0% FEE</span>
-              </div>
-              <p style="margin:0;font-size:12px;color:var(--text-body);">
-                Stream real Pi Mainnet payments (?join=transactions) and watch the 5-Layer Broadcast Shield block 0.0003140 Pi spam in real time.
-              </p>
-              <button id="firehose-toggle-btn" type="button" class="btn btn-cyan" style="width:100%;">
-                <span id="firehose-toggle-label">Subscribe Live Firehose</span>
-              </button>
+        <!-- Right Sidecar: On-Air Queue & Live Feed -->
+        <aside class="studio-card sidecar">
+          <div class="queue-panel">
+            <div class="section-head">
+              <h2 class="section-title">On-Air Queue</h2>
+              <span id="queue-meta" class="section-meta">5.0s display</span>
             </div>
 
-            <div class="firehose-metrics">
+            <div class="now-playing-box">
+              <div class="now-playing-row">
+                <span id="queue-now-playing" class="now-playing-label">@maya_builds · +12.50 Pi</span>
+                <span id="queue-state-tag" class="queue-state-tag is-live">Live</span>
+              </div>
+              <div class="progress-track">
+                <div id="queue-progress" class="progress-fill" style="width:35%;"></div>
+              </div>
+            </div>
+
+            <div class="queue-actions">
+              <button id="btn-skip" type="button" class="btn btn-sm">Skip</button>
+              <button id="btn-replay" type="button" class="btn btn-sm">Replay</button>
+              <button id="btn-pause" type="button" class="btn btn-sm">Pause</button>
+            </div>
+          </div>
+
+          <!-- Demo Stage Controls (visible in default Demo Broadcast mode) -->
+          <div id="sidecar-demo-panel" class="sidecar-section">
+            <div class="section-head">
+              <h3 class="subsection-title">Quick stage triggers</h3>
+              <button id="autostream-toggle-btn" type="button" class="chip-toggle is-on" aria-pressed="true">Auto-stream: On</button>
+            </div>
+            <div class="quick-trigger-grid">
+              <button id="quick-tip-btn" type="button" class="btn btn-sm btn-accent">Send +12.50 Pi tip</button>
+              <button id="quick-streak-btn" type="button" class="btn btn-sm">Send 30-day streak</button>
+            </div>
+
+            <div class="section-head" style="margin-top:4px;">
+              <h3 class="subsection-title">Recent tips</h3>
+              <button id="goto-safety-btn" type="button" class="text-link">Safety filters</button>
+            </div>
+            <div id="recent-tips-list" class="recent-list" aria-live="polite">
+              <div class="recent-row">
+                <div class="recent-main">
+                  <span class="recent-sender">@maya_builds</span>
+                  <span class="recent-memo">Keep building open-source Pi tools!</span>
+                </div>
+                <span class="recent-amt">+12.50 Pi</span>
+              </div>
+              <div class="recent-row">
+                <div class="recent-main">
+                  <span class="recent-sender">@leo_pi</span>
+                  <span class="recent-memo">Appreciate the walkthrough!</span>
+                </div>
+                <span class="recent-amt">+2.50 Pi</span>
+              </div>
+              <div class="recent-row">
+                <div class="recent-main">
+                  <span class="recent-sender">@kai_dev</span>
+                  <span class="recent-memo">Great stream tonight!</span>
+                </div>
+                <span class="recent-amt">+5.00 Pi</span>
+              </div>
+              <div class="recent-row">
+                <div class="recent-main">
+                  <span class="recent-sender">@sora_live</span>
+                  <span class="recent-memo">3-month supporter renewal!</span>
+                </div>
+                <span class="recent-amt">+55.00 Pi</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Mainnet Stream Controls (visible when toggled to Live Mainnet) -->
+          <div id="sidecar-live-panel" class="sidecar-section" hidden>
+            <div class="section-head">
+              <h3 class="subsection-title">Live Mainnet stream</h3>
+              <span id="live-stream-status" class="section-meta">Ready</span>
+            </div>
+            <p class="sidecar-note">
+              Watch live incoming Pi Mainnet payments in real time while spam and phishing memos stay filtered off-screen.
+            </p>
+            <button id="firehose-toggle-btn" type="button" class="btn btn-accent" style="width:100%;">
+              <span id="firehose-toggle-label">Start Live Stream</span>
+            </button>
+
+            <div class="live-metrics">
               <div class="metric-mini">
-                <span class="metric-mini-label">Mainnet Scanned</span>
-                <span id="fh-scanned" class="metric-mini-val is-cyan">0</span>
+                <span class="metric-mini-label">Payments seen</span>
+                <span id="fh-scanned" class="metric-mini-val">0</span>
               </div>
               <div class="metric-mini">
-                <span class="metric-mini-label">Dust &amp; Spam Blocked</span>
-                <span id="fh-blocked" class="metric-mini-val is-coral">0</span>
+                <span class="metric-mini-label">Spam filtered</span>
+                <span id="fh-blocked" class="metric-mini-val is-red">0</span>
               </div>
             </div>
 
             <div id="firehose-feed" class="firehose-feed" aria-live="polite">
               <div class="firehose-row">
-                <span class="firehose-row-text">Click Subscribe Live Firehose to inspect live Pi Mainnet SSE telemetry.</span>
+                <span class="firehose-row-text">Click Start Live Stream to inspect live Pi Mainnet payments.</span>
               </div>
             </div>
           </div>
-
-          <!-- Tab 2: SIMULATED TIP STUDIO (Completely Isolated Storage) -->
-          <div id="panel-sim" class="mode-panel" role="tabpanel" hidden>
-            <div class="sim-banner">
-              <span class="badge-tag tag-slate">SIMULATED SANDBOX · ISOLATED</span>
-              <button id="sim-reset-btn" type="button" class="btn btn-sm btn-ghost">Reset Sandbox</button>
-            </div>
-            <div id="scenario-grid" class="scenario-grid">
-              <!-- Populated via DOM creation in studio.js -->
-            </div>
-            <div id="sim-feedback" class="sim-feedback" role="status" aria-live="polite">
-              Select any scenario above to test Broadcast Shield, 30d Gold Streak, Dedupe, or Silent Backfill.
-            </div>
-          </div>
-        </div>
-      </aside>
+        </aside>
+      </div>
     </section>
 
-    <!-- LOWER STUDIO DECK: 3 Balanced Cards -->
-    <section class="lower-grid">
-      <!-- Card 1: 5-Layer Broadcast Shield Telemetry -->
-      <article id="telemetry" class="deck-card lower-card">
-        <div class="section-head">
-          <h2 class="section-title">5-Layer Broadcast Shield</h2>
-          <span class="badge-tag tag-cyan">ARMED</span>
+    <!-- TAB 2: SAFETY (Consolidated Broadcast Shield, Protection Metrics, Audit Feed & Test Scenarios) -->
+    <section id="view-safety" class="view-panel" role="tabpanel" aria-labelledby="nav-safety" hidden>
+      <div class="view-header">
+        <div>
+          <h1 class="view-title">Broadcast Safety</h1>
+          <p class="view-subtitle">5-Layer Broadcast Shield telemetry, dust spam quarantine, phishing and XSS filtering, replay deduplication, and zero-secret protection.</p>
         </div>
+        <div class="view-header-actions">
+          <span id="shield-scope-tag" class="scope-pill">Demo session</span>
+          <button id="sim-reset-btn" type="button" class="btn btn-sm">Reset Demo</button>
+        </div>
+      </div>
 
-        <div class="kpi-grid">
-          <div class="kpi-tile">
-            <span class="kpi-label">Dust &lt;=0.001 Pi Blocked</span>
-            <span id="kpi-dust" class="kpi-value is-cyan">0</span>
-          </div>
-          <div class="kpi-tile">
-            <span class="kpi-label">Phishing / URL Blocked</span>
-            <span id="kpi-phishing" class="kpi-value is-coral">0</span>
-          </div>
-          <div class="kpi-tile">
-            <span class="kpi-label">XSS DOM Exposure</span>
-            <span id="kpi-xss" class="kpi-value is-cyan">0%</span>
-          </div>
-          <div class="kpi-tile">
-            <span class="kpi-label">Replay Dupes Stopped</span>
-            <span id="kpi-dupes" class="kpi-value">0</span>
-          </div>
+      <div class="kpi-grid-4">
+        <div class="studio-card kpi-card">
+          <span class="kpi-label">Dust spam blocked (&lt;= 0.001 Pi)</span>
+          <span id="kpi-dust" class="kpi-value">2</span>
+          <span class="kpi-hint">Quarantined with zero goal or overlay impact</span>
         </div>
+        <div class="studio-card kpi-card">
+          <span class="kpi-label">Phishing &amp; URL memos filtered</span>
+          <span id="kpi-phishing" class="kpi-value is-red">2</span>
+          <span class="kpi-hint">Replaced with [Message Filtered] before render</span>
+        </div>
+        <div class="studio-card kpi-card">
+          <span class="kpi-label">XSS DOM exposure</span>
+          <span id="kpi-xss" class="kpi-value">0%</span>
+          <span class="kpi-hint">Strict textContent rendering and CSP policy</span>
+        </div>
+        <div class="studio-card kpi-card">
+          <span class="kpi-label">Replay duplicates stopped</span>
+          <span id="kpi-dupes" class="kpi-value">0</span>
+          <span class="kpi-hint">Idempotent (tx_hash, op_id) ledger dedupe</span>
+        </div>
+      </div>
 
-        <div class="section-head">
-          <span class="toolbar-label">Quarantined &amp; Filtered Audit Feed</span>
-          <span id="shield-scope-tag" class="mono" style="font-size:11px;color:var(--text-muted);">LIVE</span>
+      <div class="two-col-grid">
+        <!-- Safety & Simulation Scenario Triggers -->
+        <article class="studio-card panel-card">
+          <div class="section-head">
+            <h2 class="section-title">Safety &amp; Broadcast Test Scenarios</h2>
+            <span class="section-meta">Isolated sandbox</span>
+          </div>
+          <p class="panel-note">
+            Run deterministic broadcast tests against dust spam waves, script injection memos, duplicate reconnect deliveries, and offline silent catch-up.
+          </p>
+          <div id="scenario-grid" class="scenario-grid">
+            <!-- Populated safely via DOM creation in studio.js -->
+          </div>
+          <div id="sim-feedback" class="sim-feedback" role="status" aria-live="polite">
+            Select any scenario to test spam quarantine, memo filtering, replay deduplication, or silent backfill.
+          </div>
+        </article>
+
+        <!-- Blocked & Filtered Audit Log -->
+        <article class="studio-card panel-card">
+          <div class="section-head">
+            <h2 class="section-title">Quarantined &amp; Filtered Audit Log</h2>
+            <span class="section-meta">SHA-256 memo hashes</span>
+          </div>
+          <p class="panel-note">
+            Every blocked dust transfer and neutralized phishing or script memo is logged locally with a SHA-256 fingerprint while staying off your stream.
+          </p>
+          <div id="quarantine-feed" class="feed-list">
+            <div class="empty-note">Loading safety audit records...</div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- TAB 3: STREAK WALL -->
+    <section id="view-streak-wall" class="view-panel" role="tabpanel" aria-labelledby="nav-streak-wall" hidden>
+      <div class="view-header">
+        <div>
+          <h1 class="view-title">30-Day Supporter Streak Wall</h1>
+          <p class="view-subtitle">Rolling 30-day voluntary supporters with streak tiers, renewal countdowns, and Pi BlockExplorer links.</p>
         </div>
-        <div id="quarantine-feed" class="feed-list">
-          <div class="empty-note">Zero quarantined spam events recorded in this scope yet.</div>
+        <span id="wall-summary-pill" class="scope-pill">4 active · 75.00 Pi (30d)</span>
+      </div>
+
+      <article class="studio-card panel-card">
+        <div id="supporter-list" class="feed-list">
+          <div class="empty-note">Loading supporter streaks...</div>
         </div>
       </article>
+    </section>
 
-      <!-- Card 2: 30-Day Voluntary Renewal Streak Wall -->
-      <article id="streak-wall" class="deck-card lower-card">
-        <div class="section-head">
-          <h2 class="section-title">30-Day Renewal Streak Wall</h2>
-          <span id="wall-summary-pill" class="mono" style="font-size:11px;color:var(--cyan);">ROLLING 30D · 0 ACTIVE</span>
+    <!-- TAB 4: QR & EXPORT -->
+    <section id="view-qr-export" class="view-panel" role="tabpanel" aria-labelledby="nav-qr-export" hidden>
+      <div class="view-header">
+        <div>
+          <h1 class="view-title">Receive QR &amp; Export Kit</h1>
+          <p class="view-subtitle">Share your public Pi receive address, copy local OBS Browser Source URLs, or download a static supporter wall.</p>
         </div>
-        <div id="supporter-list" class="feed-list" style="flex:1;">
-          <div class="empty-note">Verified supporters above the dust threshold appear here with rolling 30-day tiers and Pi BlockExplorer links.</div>
-        </div>
-      </article>
+      </div>
 
-      <!-- Card 3: Creator Receive QR & Static Export Kit -->
-      <article id="qr-export" class="deck-card lower-card">
-        <div class="section-head">
-          <h2 class="section-title">Receive QR &amp; Export Kit</h2>
-          <span class="badge-tag tag-cyan">NON-CUSTODIAL</span>
-        </div>
-
-        <div class="qr-card">
-          <div class="qr-frame">
-            <img id="receive-qr-img" src="/api/qr.svg?mode=live" alt="Pi Mainnet Receive Address QR Code">
+      <div class="two-col-grid">
+        <article class="studio-card panel-card">
+          <div class="section-head">
+            <h2 class="section-title">Creator Receive Address</h2>
+            <span class="section-meta">Non-custodial</span>
           </div>
-          <div class="qr-meta">
-            <span id="qr-scope-label" class="qr-label">Pi Mainnet Public Address (56-Char)</span>
-            <span id="receive-address-text" class="qr-address">Configure G... address via Go On Air</span>
-            <button id="copy-addr-btn" type="button" class="btn-qr-copy">
-              <span id="copy-addr-label">Copy Address</span>
-            </button>
+
+          <div class="qr-card">
+            <div class="qr-frame">
+              <img id="receive-qr-img" src="/api/qr.svg?mode=sim" alt="Pi Receive Address QR Code">
+            </div>
+            <div class="qr-meta">
+              <span id="qr-scope-label" class="qr-label">Demo Public Receive Address</span>
+              <span id="receive-address-text" class="qr-address">Loading public address...</span>
+              <button id="copy-addr-btn" type="button" class="btn-qr-copy">
+                <span id="copy-addr-label">Copy Address</span>
+              </button>
+            </div>
           </div>
-        </div>
 
-        <div class="wallet-notice">
-          <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="#22D3EE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"/>
-            <line x1="12" y1="16" x2="12" y2="12"/>
-            <line x1="12" y1="8" x2="12.01" y2="8"/>
-          </svg>
-          <span>Tip directly from Pi Wallet (avoid CEX withdrawals)</span>
-        </div>
+          <div class="wallet-notice">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="16" x2="12" y2="12"/>
+              <line x1="12" y1="8" x2="12.01" y2="8"/>
+            </svg>
+            <span>Tip directly from Pi Wallet (avoid CEX withdrawals)</span>
+          </div>
+        </article>
 
-        <div class="export-grid">
-          <a id="export-html-link" class="btn btn-sm" href="/api/export/supporters.html?mode=live&amp;download=1">
-            <span>Export Supporter Wall</span>
-          </a>
-          <a id="export-svg-link" class="btn btn-sm" href="/api/export/supporters-badge.svg?mode=live&amp;download=1">
-            <span>supporters-badge.svg</span>
-          </a>
-        </div>
-      </article>
+        <article class="studio-card panel-card">
+          <div class="section-head">
+            <h2 class="section-title">OBS Browser Sources &amp; Static Exports</h2>
+            <span class="section-meta">Zero external CDN</span>
+          </div>
+
+          <div class="obs-route-list">
+            <div class="obs-route-row">
+              <div>
+                <div class="obs-route-name">Tip Alerts Overlay</div>
+                <div class="obs-route-path mono">/overlay/alerts (1280x720)</div>
+              </div>
+              <button type="button" class="btn btn-sm" data-copy-route="/overlay/alerts">Copy URL</button>
+            </div>
+            <div class="obs-route-row">
+              <div>
+                <div class="obs-route-name">Campaign Goal Bar</div>
+                <div class="obs-route-path mono">/overlay/goal (480x110)</div>
+              </div>
+              <button type="button" class="btn btn-sm" data-copy-route="/overlay/goal">Copy URL</button>
+            </div>
+            <div class="obs-route-row">
+              <div>
+                <div class="obs-route-name">Supporter Ticker Strip</div>
+                <div class="obs-route-path mono">/overlay/ticker (1280x72)</div>
+              </div>
+              <button type="button" class="btn btn-sm" data-copy-route="/overlay/ticker">Copy URL</button>
+            </div>
+          </div>
+
+          <div class="export-grid">
+            <a id="export-html-link" class="btn btn-sm" href="/api/export/supporters.html?mode=sim&amp;download=1">
+              <span>Export supporters.html</span>
+            </a>
+            <a id="export-svg-link" class="btn btn-sm" href="/api/export/supporters-badge.svg?mode=sim&amp;download=1">
+              <span>Export supporters-badge.svg</span>
+            </a>
+          </div>
+        </article>
+      </div>
     </section>
   </main>
 
   <footer class="studio-footer">
-    <span>PatronWall v1.0.1 · Voluntary Pi-Only Creator Tips, Open-Source Sponsorship &amp; OBS Broadcast Studio (Zero-Secret, Non-Custodial, 0% Platform Fee)</span>
-    <span class="mono footer-meta">
+    <span>PatronWall v1.1.0 · Direct Pi tip overlays for OBS Studio</span>
+    <span class="footer-meta">
       <a href="/privacy" class="footer-link">Privacy</a>
       <span>·</span>
       <a href="/terms" class="footer-link">Terms</a>
-      <span>·</span>
-      <span>Slot 3 · 127.0.0.1:18440 · Zero External CDN</span>
     </span>
   </footer>
 
-  <!-- Quick Settings Modal ("Go On Air" / "Arm Broadcast Shield") -->
+  <!-- Stream Settings Modal -->
   <div id="settings-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
     <div class="modal-panel">
       <div class="section-head">
-        <h2 id="settings-modal-title" class="section-title">Go On Air · Arm Broadcast Shield</h2>
-        <button id="close-settings-btn" type="button" class="btn btn-sm btn-ghost">Close</button>
+        <h2 id="settings-modal-title" class="section-title">Stream Settings</h2>
+        <button id="close-settings-btn" type="button" class="btn btn-sm btn-subtle">Close</button>
       </div>
 
-      <p style="margin:0;font-size:12px;color:var(--text-muted);">
-        Zero-Secret Policy: Enter only your 56-character Pi Mainnet public receive key (G...). Secret seeds (S...) and 12/24-word passphrases are rejected immediately and never stored.
+      <p class="panel-note">
+        Enter only your 56-character Pi public receive key (G...). Secret keys (S...) and 12/24-word recovery phrases are blocked locally and never stored.
       </p>
 
       <div id="settings-error" class="form-error" hidden></div>
@@ -332,7 +431,7 @@
         <div class="field full">
           <label for="input-creator-address">Creator Public Receive Address (G...)</label>
           <input id="input-creator-address" name="creatorAddress" type="text" autocomplete="off" spellcheck="false" class="mono">
-          <span class="field-hint">56-char uppercase Ed25519 StrKey verified via Base32 + CRC16-XMODEM.</span>
+          <span class="field-hint">56-character uppercase Ed25519 public key verified locally.</span>
         </div>
 
         <div class="field full">
@@ -366,8 +465,8 @@
         </div>
 
         <div class="field full modal-actions">
-          <button id="cancel-settings-btn" type="button" class="btn btn-ghost">Cancel</button>
-          <button type="submit" class="btn btn-cyan">Arm Broadcast Shield</button>
+          <button id="cancel-settings-btn" type="button" class="btn btn-subtle">Cancel</button>
+          <button type="submit" class="btn btn-accent">Save Settings</button>
         </div>
       </form>
     </div>

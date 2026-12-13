@@ -709,6 +709,7 @@ test('P1-4 & P1-5: enforces strict CSP headers across SoloHost and public previe
 
     const postBlocked = [
       ['/api/firehose/subscribe', { active: true }],
+      ['/api/sim/bootstrap', {}],
       ['/api/sim/scenario', { scenarioId: 'normal_tip' }],
       ['/api/sim/reset', {}],
       ['/api/queue/action', { mode: 'sim', action: 'panic_on' }],
@@ -778,5 +779,91 @@ test('P1-4 & P1-5: enforces strict CSP headers across SoloHost and public previe
     assert.equal(qrRes.headers.get('content-security-policy'), "default-src 'none'; style-src 'unsafe-inline'");
   } finally {
     await publicPrev.stop();
+  }
+});
+
+test('v1.1.0: live-on-load bootstrap, auto-stream tips, single Panic Hide, Safety tab, and clean first screen', async () => {
+  const srv = await startTestServer({ GOAL_TARGET_PI: '500' });
+  try {
+    // 1. /healthz reports v1.1.0
+    const health = await fetch(`${srv.baseUrl}/healthz`).then((r) => r.json());
+    assert.equal(health.ok, true);
+    assert.equal(health.version, '1.1.0');
+
+    // 2. Bootstrap seeds isolated session with 75.00 / 500.00 Pi, active +12.50 Pi popup, 4 supporters, 2 dust blocks
+    const bootRes = await fetch(`${srv.baseUrl}/api/sim/bootstrap`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(bootRes.status, 200);
+    const cookie = extractSidCookie(bootRes);
+    const bootJson = await bootRes.json();
+    assert.equal(bootJson.ok, true);
+    assert.equal(bootJson.seeded, true);
+    assert.equal(bootJson.state.goal.currentPi, '75.00');
+    assert.equal(bootJson.state.goal.targetPi, '500.00');
+    assert.equal(bootJson.state.wall.active30dSupporters, 4);
+    assert.equal(bootJson.state.queue.current.amountPi, '12.50');
+    assert.equal(bootJson.state.queue.current.senderHandle, '@maya_builds');
+    assert.equal(bootJson.state.shield.dustQuarantined, 2);
+    assert.ok(bootJson.state.ticker.length >= 4);
+
+    // Bootstrap is idempotent for same session and never contaminates LIVE
+    const bootAgain = await fetch(`${srv.baseUrl}/api/sim/bootstrap`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: '{}',
+    }).then((r) => r.json());
+    assert.equal(bootAgain.seeded, false);
+    assert.equal(bootAgain.state.goal.currentPi, '75.00');
+
+    const liveState = await fetch(`${srv.baseUrl}/api/state?mode=live`, {
+      headers: { Cookie: cookie },
+    }).then((r) => r.json());
+    assert.equal(liveState.wall.totalRolling30dPi, '0.00');
+
+    // 3. Auto-stream tip scenario adds fresh rotating tip
+    const streamTip = await fetch(`${srv.baseUrl}/api/sim/scenario`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ scenarioId: 'live_stream_tip' }),
+    }).then((r) => r.json());
+    assert.equal(streamTip.ok, true);
+    assert.equal(streamTip.summary.credited, 1);
+    assert.equal(streamTip.summary.popupsQueued, 1);
+
+    // 4. First screen HTML invariants: single Panic Hide, Safety tab, no shield icon, no STANDBY or auditor jargon
+    const html = await fetch(`${srv.baseUrl}/`).then((r) => r.text());
+    const panicBtnMatches = html.match(/id="[^"]*panic[^"]*-btn"/g) || [];
+    assert.deepEqual(panicBtnMatches, ['id="stage-panic-btn"'], 'Must have exactly ONE Panic Hide button');
+    assert.ok(html.includes('id="nav-safety"'));
+    assert.ok(html.includes('id="view-safety"'));
+    assert.ok(html.includes('Switch to Live Mainnet'));
+    assert.ok(!html.includes('ON AIR STANDBY'));
+    assert.ok(!html.includes('M12 22s8-4 8-10V5'), 'Shield SVG path must be removed');
+
+    const controlRoomStart = html.indexOf('id="view-control-room"');
+    const safetyStart = html.indexOf('id="view-safety"');
+    assert.ok(controlRoomStart > 0 && safetyStart > controlRoomStart);
+    const controlRoomHtml = html.slice(controlRoomStart, safetyStart);
+    for (const jargon of [
+      'XSS 0%',
+      'Serial FIFO Queue',
+      '5-Layer Broadcast Shield',
+      'Zero-Secret',
+      'HORIZON STANDBY',
+      'SHA-256',
+      'Mainnet Read-Only',
+      'BROADCAST SHIELD ARMED',
+    ]) {
+      assert.ok(!controlRoomHtml.includes(jargon), `First screen Control Room must not contain "${jargon}"`);
+    }
+
+    const favicon = await fetch(`${srv.baseUrl}/favicon.svg`).then((r) => r.text());
+    assert.ok(favicon.includes('#EF4444'), 'Favicon must use broadcast red ON AIR dot');
+    assert.ok(!favicon.includes('M16 4l9 3.5v7.5'), 'Favicon must not contain shield path');
+  } finally {
+    await srv.stop();
   }
 });

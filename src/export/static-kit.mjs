@@ -47,21 +47,20 @@ export function renderSupportersHtml({ campaignTitle, creatorAddress, goal, wall
 <title>${safeTitle} | PatronWall Supporter Wall</title>
 <style>
   :root {
-    --bg: #0F172A;
-    --surface: #1E293B;
-    --surface-low: #0B1326;
-    --border: #334155;
-    --cyan: #22D3EE;
-    --cyan-deep: #0891B2;
-    --text: #F8FAFC;
-    --muted: #94A3B8;
+    --bg: #09090B;
+    --surface: #111114;
+    --surface-low: #18181B;
+    --border: #27272A;
+    --red: #EF4444;
+    --text: #FAFAFA;
+    --muted: #A1A1AA;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
     background: var(--bg);
     color: var(--text);
-    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     line-height: 1.5;
     padding: 32px 16px;
   }
@@ -75,30 +74,30 @@ export function renderSupportersHtml({ campaignTitle, creatorAddress, goal, wall
   }
   h1 {
     margin: 0 0 6px;
-    font-family: 'Space Grotesk', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+    font-family: 'Avenir Next', 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
     font-size: 26px;
     letter-spacing: -0.02em;
   }
   .subtitle { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
-  .mono { font-family: 'IBM Plex Mono', 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; }
+  .mono { font-family: 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; }
   .goal-row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; font-size: 13px; }
   .bar { height: 10px; background: var(--surface-low); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
-  .bar-fill { height: 100%; background: var(--cyan-deep); border-right: 2px solid var(--cyan); }
+  .bar-fill { height: 100%; background: var(--red); }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 16px; }
   .stat { background: var(--surface-low); border: 1px solid var(--border); border-radius: 6px; padding: 12px; }
-  .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
-  .stat-val { font-size: 20px; font-weight: 700; color: var(--cyan); margin-top: 2px; }
+  .stat-label { font-size: 12px; color: var(--muted); }
+  .stat-val { font-size: 20px; font-weight: 700; color: var(--text); margin-top: 2px; }
   table { width: 100%; border-collapse: collapse; margin-top: 8px; }
   th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
-  th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
-  td.num { text-align: right; font-weight: 600; color: var(--cyan); }
-  .tier { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
-  .tier-gold { background: var(--cyan-deep); color: #F8FAFC; }
-  .tier-silver { background: #334155; color: #F8FAFC; }
-  .tier-bronze { background: #1E293B; border: 1px solid #475569; color: #CBD5E1; }
-  .tier-supporter { background: #0B1326; border: 1px solid #334155; color: #94A3B8; }
-  .link { color: var(--cyan); text-decoration: none; font-weight: 600; }
-  .link:hover { text-decoration: underline; }
+  th { color: var(--muted); font-size: 12px; font-weight: 600; }
+  td.num { text-align: right; font-weight: 600; color: var(--text); }
+  .tier { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; }
+  .tier-gold { background: var(--red); color: #FAFAFA; }
+  .tier-silver { background: #27272A; color: #FAFAFA; }
+  .tier-bronze { background: #18181B; border: 1px solid #3F3F46; color: #D4D4D8; }
+  .tier-supporter { background: #18181B; border: 1px solid #27272A; color: #A1A1AA; }
+  .link { color: #FAFAFA; text-decoration: none; border-bottom: 1px solid #3F3F46; font-weight: 600; }
+  .link:hover { border-bottom-color: var(--red); color: #FCA5A5; }
   .empty { text-align: center; color: var(--muted); padding: 28px; }
   .foot { color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 </style>
@@ -161,13 +160,13 @@ export function renderSupportersBadgeSvg({ campaignTitle, goal, wall }) {
 
   return [
     '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="84" viewBox="0 0 480 84" role="img" aria-label="PatronWall Verified Supporter Badge">',
-    '<rect width="480" height="84" rx="8" fill="#0F172A" stroke="#334155" stroke-width="1"/>',
-    '<rect x="16" y="14" width="10" height="10" rx="5" fill="#22D3EE"/>',
-    `<text x="34" y="23" fill="#F8FAFC" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13" font-weight="700">PatronWall: ${title}</text>`,
-    '<text x="464" y="23" text-anchor="end" fill="#22D3EE" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="11" font-weight="600">0% FEE | NON-CUSTODIAL</text>',
-    `<text x="16" y="47" fill="#CBD5E1" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12">${summary}</text>`,
-    '<rect x="16" y="60" width="448" height="8" rx="4" fill="#1E293B" stroke="#334155" stroke-width="1"/>',
-    `<rect x="16" y="60" width="${barWidth}" height="8" rx="4" fill="#0891B2"/>`,
+    '<rect width="480" height="84" rx="8" fill="#09090B" stroke="#27272A" stroke-width="1"/>',
+    '<circle cx="21" cy="19" r="5" fill="#EF4444"/>',
+    `<text x="34" y="23" fill="#FAFAFA" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="13" font-weight="700">PatronWall: ${title}</text>`,
+    '<text x="464" y="23" text-anchor="end" fill="#EF4444" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11" font-weight="700">ON AIR</text>',
+    `<text x="16" y="47" fill="#D4D4D8" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12">${summary}</text>`,
+    '<rect x="16" y="60" width="448" height="8" rx="4" fill="#18181B" stroke="#27272A" stroke-width="1"/>',
+    `<rect x="16" y="60" width="${barWidth}" height="8" rx="4" fill="#EF4444"/>`,
     '</svg>',
   ].join('');
 }
