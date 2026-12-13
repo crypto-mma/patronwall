@@ -1,0 +1,22 @@
+name: keepalive-preview
+
+on:
+  schedule:
+    - cron: '*/14 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keepalive-preview
+  cancel-in-progress: true
+
+jobs:
+  ping-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping live preview health endpoint
+        run: |
+          curl -fsS --max-time 30 --retry 2 --retry-delay 5 https://patronwall-preview.onrender.com/healthz
+          echo ""

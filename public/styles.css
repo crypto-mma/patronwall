@@ -148,6 +148,7 @@ a {
   line-height: 1.1;
   letter-spacing: -0.01em;
   color: var(--paper);
+  white-space: nowrap;
 }
 
 .brand-sub {
@@ -451,12 +452,15 @@ a {
   top: 10px;
   right: 12px;
   z-index: 12;
+  max-width: calc(100% - 432px);
   background: rgba(15, 23, 42, 0.88);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 4px 8px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10px;
+  line-height: 1.35;
+  text-align: right;
   color: var(--text-muted);
   pointer-events: none;
 }
@@ -472,19 +476,20 @@ a {
 
 .stage-iframe-goal {
   top: 0;
-  height: 92px;
+  width: min(416px, 100%);
+  height: 80px;
   z-index: 4;
 }
 
 .stage-iframe-alerts {
-  top: 16%;
+  top: 21%;
   height: 62%;
   z-index: 6;
 }
 
 .stage-iframe-ticker {
   bottom: 0;
-  height: 62px;
+  height: 54px;
   z-index: 5;
 }
 
@@ -1289,23 +1294,52 @@ a {
 
 @media (max-width: 768px) {
   .topbar-inner {
-    padding: 10px 14px;
+    padding: 8px 14px;
+    flex-wrap: wrap;
+    row-gap: 8px;
+    column-gap: 10px;
+  }
+  .topbar-left {
+    order: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .brand,
+  .brand-text {
+    flex-shrink: 0;
   }
   .brand-sub,
   .mode-pill,
   #top-panic-btn {
     display: none;
   }
+  .topbar-right {
+    display: contents;
+  }
+  #open-settings-btn {
+    order: 2;
+    flex-shrink: 0;
+  }
+  #horizon-status-pill {
+    order: 3;
+    flex: 1 0 100%;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  #horizon-status-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .status-pill {
     font-size: 10px;
-    padding: 4px 7px;
+    padding: 4px 8px;
   }
   .mobile-emergency-strip {
     display: flex;
     flex-direction: column;
     gap: 8px;
     position: sticky;
-    top: 55px;
+    top: 85px;
     z-index: 40;
     background: rgba(6, 14, 32, 0.96);
     border-bottom: 1px solid var(--border);
@@ -1325,6 +1359,31 @@ a {
   }
   .stage-route-pill {
     display: none;
+  }
+  .stage-monitor {
+    aspect-ratio: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px 0;
+    min-height: 332px;
+  }
+  .stage-iframe {
+    position: relative;
+    top: auto;
+    bottom: auto;
+    left: auto;
+    width: 100%;
+    flex-shrink: 0;
+  }
+  .stage-iframe-goal {
+    height: 80px;
+  }
+  .stage-iframe-alerts {
+    height: 196px;
+  }
+  .stage-iframe-ticker {
+    height: 54px;
   }
   .qr-card {
     flex-direction: column;

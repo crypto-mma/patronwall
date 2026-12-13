@@ -1,6 +1,6 @@
 services:
   patronwall:
-    image: ghcr.io/crypto-mma/patronwall:v1.0.0
+    image: ghcr.io/crypto-mma/patronwall:v1.0.1
     restart: unless-stopped
     labels:
       pi.ui.primary: "true"

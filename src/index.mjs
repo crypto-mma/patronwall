@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PatronWall v1.0.0 Server Entrypoint.
+ * PatronWall v1.0.1 Server Entrypoint.
  * Voluntary Pi-Only Creator Tips, Open-Source Sponsorship & OBS Broadcast Studio
  * (Zero-Secret, Non-Custodial, 0% Platform Fee).
  */
@@ -21,7 +21,7 @@ const app = createPatronWallApp({ config, db, autoStartStream: true });
 
 app.server.listen(config.port, config.host, () => {
   console.log(
-    `[PatronWall v1.0.0] Broadcast Studio listening on http://${config.host}:${config.port} (previewMode=${config.previewMode}, dataDir=${config.dataDir})`,
+    `[PatronWall v1.0.1] Broadcast Studio listening on http://${config.host}:${config.port} (previewMode=${config.previewMode}, dataDir=${config.dataDir})`,
   );
 });
 

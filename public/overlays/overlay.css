@@ -282,11 +282,15 @@ html, body {
 
 /* Compact adjustments when embedded inside 16:9 Stage Preview */
 body.is-embed .alerts-stage {
-  padding: 8px 16px;
+  padding: 8px 12px;
 }
 body.is-embed .alert-card {
   padding: 12px 16px;
   max-width: 480px;
+}
+body.is-embed .alert-amount-row {
+  flex-wrap: wrap;
+  gap: 4px 10px;
 }
 body.is-embed .alert-amount {
   font-size: 26px;
@@ -294,6 +298,32 @@ body.is-embed .alert-amount {
 body.is-embed .goal-stage {
   padding: 8px 12px;
 }
+body.is-embed .goal-card {
+  max-width: 390px;
+  padding: 10px 12px;
+}
 body.is-embed .ticker-stage {
   padding: 6px 12px;
+}
+@media (max-width: 420px) {
+  body.is-embed .goal-card {
+    max-width: 100%;
+    padding: 10px 11px;
+  }
+  body.is-embed .goal-title {
+    font-size: 12px;
+  }
+  body.is-embed .goal-numbers {
+    font-size: 11px;
+  }
+  body.is-embed .alert-card {
+    padding: 10px 12px;
+  }
+  body.is-embed .alert-amount {
+    font-size: 20px;
+  }
+  body.is-embed .alert-message {
+    font-size: 13px;
+    line-height: 1.35;
+  }
 }

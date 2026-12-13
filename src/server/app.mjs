@@ -608,7 +608,7 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
           {
             ok: true,
             service: 'patronwall',
-            version: '1.0.0',
+            version: '1.0.1',
             previewMode: settings.previewMode,
             publicPreviewReadonly: Boolean(settings.publicPreviewReadonly),
             streamStatus: h.status,
