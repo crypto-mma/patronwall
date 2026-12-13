@@ -670,11 +670,11 @@ test('P1-3: SoloHost .env edits apply across restarts while unchanged .env prese
   }
 });
 
-test('P1-4 & P1-5: enforces strict CSP headers in both modes and returns HTTP 403 for sim/firehose when PREVIEW_MODE=false', async () => {
-  // 1. SoloHost mode (PREVIEW_MODE=false)
-  const solo = await startTestServer({ PREVIEW_MODE: 'false' });
+test('P1-4 & P1-5: enforces strict CSP headers across SoloHost and public preview modes and returns HTTP 403 for sim/firehose when PREVIEW_MODE=false', async () => {
+  // 1. SoloHost live-only mode (PREVIEW_MODE=false, PUBLIC_PREVIEW_READONLY=false)
+  const soloLive = await startTestServer({ PREVIEW_MODE: 'false', PUBLIC_PREVIEW_READONLY: 'false' });
   try {
-    const htmlRes = await fetch(`${solo.baseUrl}/`);
+    const htmlRes = await fetch(`${soloLive.baseUrl}/`);
     const soloHtmlCsp = htmlRes.headers.get('content-security-policy');
     assert.equal(
       soloHtmlCsp,
@@ -682,16 +682,16 @@ test('P1-4 & P1-5: enforces strict CSP headers in both modes and returns HTTP 40
     );
     assert.ok(!soloHtmlCsp.includes('frame-ancestors'));
 
-    const exportHtmlRes = await fetch(`${solo.baseUrl}/api/export/supporters.html?mode=live`);
+    const exportHtmlRes = await fetch(`${soloLive.baseUrl}/api/export/supporters.html?mode=live`);
     assert.equal(
       exportHtmlRes.headers.get('content-security-policy'),
       "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'none'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'",
     );
 
-    const qrRes = await fetch(`${solo.baseUrl}/api/qr.svg?mode=live`);
+    const qrRes = await fetch(`${soloLive.baseUrl}/api/qr.svg?mode=live`);
     assert.equal(qrRes.headers.get('content-security-policy'), "default-src 'none'; style-src 'unsafe-inline'");
 
-    const badgeRes = await fetch(`${solo.baseUrl}/api/export/supporters-badge.svg?mode=live`);
+    const badgeRes = await fetch(`${soloLive.baseUrl}/api/export/supporters-badge.svg?mode=live`);
     assert.equal(badgeRes.headers.get('content-security-policy'), "default-src 'none'; style-src 'unsafe-inline'");
 
     // All sim & firehose routes must consistently return HTTP 403
@@ -703,7 +703,7 @@ test('P1-4 & P1-5: enforces strict CSP headers in both modes and returns HTTP 40
       '/api/export/supporters-badge.svg?mode=sim',
     ];
     for (const route of getBlocked) {
-      const r = await fetch(`${solo.baseUrl}${route}`);
+      const r = await fetch(`${soloLive.baseUrl}${route}`);
       assert.equal(r.status, 403, `Expected HTTP 403 on GET ${route} when PREVIEW_MODE=false`);
     }
 
@@ -714,7 +714,7 @@ test('P1-4 & P1-5: enforces strict CSP headers in both modes and returns HTTP 40
       ['/api/queue/action', { mode: 'sim', action: 'panic_on' }],
     ];
     for (const [route, payload] of postBlocked) {
-      const r = await fetch(`${solo.baseUrl}${route}`, {
+      const r = await fetch(`${soloLive.baseUrl}${route}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -722,27 +722,61 @@ test('P1-4 & P1-5: enforces strict CSP headers in both modes and returns HTTP 40
       assert.equal(r.status, 403, `Expected HTTP 403 on POST ${route} when PREVIEW_MODE=false`);
     }
   } finally {
-    await solo.stop();
+    await soloLive.stop();
   }
 
-  // 2. Preview mode (PREVIEW_MODE=true) includes frame-ancestors 'self'
-  const prev = await startTestServer({ PREVIEW_MODE: 'true' });
+  // 2. SoloHost default .env (PREVIEW_MODE=true, PUBLIC_PREVIEW_READONLY=false) omits frame-ancestors
+  const soloDefault = await startTestServer({ PREVIEW_MODE: 'true', PUBLIC_PREVIEW_READONLY: 'false' });
   try {
-    const htmlRes = await fetch(`${prev.baseUrl}/`);
+    const htmlRes = await fetch(`${soloDefault.baseUrl}/`);
+    const htmlCsp = htmlRes.headers.get('content-security-policy');
+    assert.equal(
+      htmlCsp,
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'",
+    );
+    assert.ok(!htmlCsp.includes('frame-ancestors'));
+
+    const privacyRes = await fetch(`${soloDefault.baseUrl}/privacy`);
+    assert.equal(
+      privacyRes.headers.get('content-security-policy'),
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'",
+    );
+
+    const exportHtmlRes = await fetch(`${soloDefault.baseUrl}/api/export/supporters.html?mode=live`);
+    const exportHtmlCsp = exportHtmlRes.headers.get('content-security-policy');
+    assert.equal(
+      exportHtmlCsp,
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'none'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'",
+    );
+    assert.ok(!exportHtmlCsp.includes('frame-ancestors'));
+  } finally {
+    await soloDefault.stop();
+  }
+
+  // 3. Public readonly preview (PREVIEW_MODE=true, PUBLIC_PREVIEW_READONLY=true) enforces frame-ancestors 'self'
+  const publicPrev = await startTestServer({ PREVIEW_MODE: 'true', PUBLIC_PREVIEW_READONLY: 'true' });
+  try {
+    const htmlRes = await fetch(`${publicPrev.baseUrl}/`);
     assert.equal(
       htmlRes.headers.get('content-security-policy'),
       "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
     );
 
-    const exportHtmlRes = await fetch(`${prev.baseUrl}/api/export/supporters.html?mode=live`);
+    const privacyRes = await fetch(`${publicPrev.baseUrl}/privacy`);
+    assert.equal(
+      privacyRes.headers.get('content-security-policy'),
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
+    );
+
+    const exportHtmlRes = await fetch(`${publicPrev.baseUrl}/api/export/supporters.html?mode=live`);
     assert.equal(
       exportHtmlRes.headers.get('content-security-policy'),
       "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'none'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
     );
 
-    const qrRes = await fetch(`${prev.baseUrl}/api/qr.svg?mode=live`);
+    const qrRes = await fetch(`${publicPrev.baseUrl}/api/qr.svg?mode=live`);
     assert.equal(qrRes.headers.get('content-security-policy'), "default-src 'none'; style-src 'unsafe-inline'");
   } finally {
-    await prev.stop();
+    await publicPrev.stop();
   }
 });

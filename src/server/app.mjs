@@ -95,7 +95,7 @@ function baseHeaders(extra = {}) {
   };
 }
 
-function buildHtmlCsp(previewMode, { allowScripts = true } = {}) {
+function buildHtmlCsp(publicPreviewReadonly, { allowScripts = true } = {}) {
   const directives = [
     "default-src 'self'",
     "style-src 'self' 'unsafe-inline'",
@@ -105,7 +105,8 @@ function buildHtmlCsp(previewMode, { allowScripts = true } = {}) {
     "object-src 'none'",
     "base-uri 'none'",
   ];
-  if (previewMode) {
+  // Enforce frame-ancestors 'self' only on public readonly previews so Pi Desktop SoloHost can embed cross-origin
+  if (publicPreviewReadonly) {
     directives.push("frame-ancestors 'self'");
   }
   return directives.join('; ');
@@ -634,7 +635,7 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
           200,
           baseHeaders({
             'Content-Type': 'text/html; charset=utf-8',
-            'Content-Security-Policy': buildHtmlCsp(settings.previewMode, { allowScripts: true }),
+            'Content-Security-Policy': buildHtmlCsp(settings.publicPreviewReadonly, { allowScripts: true }),
             'Cache-Control': 'no-cache',
             'Content-Length': Buffer.byteLength(html),
             ...cookieHeaders,
@@ -655,7 +656,7 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
           ...cookieHeaders,
         };
         if (asset.type.startsWith('text/html')) {
-          extra['Content-Security-Policy'] = buildHtmlCsp(settings.previewMode, { allowScripts: true });
+          extra['Content-Security-Policy'] = buildHtmlCsp(settings.publicPreviewReadonly, { allowScripts: true });
         } else if (asset.type.startsWith('image/svg+xml')) {
           extra['Content-Security-Policy'] = SVG_CSP;
         }
@@ -741,7 +742,7 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
         });
         const extra = {
           'Content-Type': 'text/html; charset=utf-8',
-          'Content-Security-Policy': buildHtmlCsp(settings.previewMode, { allowScripts: false }),
+          'Content-Security-Policy': buildHtmlCsp(settings.publicPreviewReadonly, { allowScripts: false }),
           'Cache-Control': 'no-store',
           'Content-Length': Buffer.byteLength(html),
           ...cookieHeaders,
