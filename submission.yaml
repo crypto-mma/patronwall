@@ -22,8 +22,8 @@ demo_video:
   measured_duration_seconds: 160.0
   resolution: "1920x1080"
   fps: 30
-  status: "ready_for_youtube_upload"
-  url: ""
+  status: "uploaded_unlisted"
+  url: https://youtu.be/1RJCqeD8XVE
 
 visual_assets:
   logo: logo-1024x1024.png

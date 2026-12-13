@@ -4,6 +4,8 @@
 
 **Live Preview (60-Second Verification, No OBS Required):** [https://patronwall-preview.onrender.com](https://patronwall-preview.onrender.com) (`PUBLIC_PREVIEW_READONLY=true`, unauthenticated `LIVE MAINNET FIREHOSE` + isolated `SIMULATED TIP STUDIO` with 6 one-click broadcast shield scenarios).
 
+**Demo Video (2m 40s, 1080p Unlisted Walkthrough):** [https://youtu.be/1RJCqeD8XVE](https://youtu.be/1RJCqeD8XVE) (Live Pi Mainnet verification, 16:9 OBS Stage Preview, 5-Layer Broadcast Shield scenarios, Panic Hide kill-switch, and static supporter export).
+
 PatronWall turns a creator's local Pi Desktop SoloHost container (`127.0.0.1:18440`) into a broadcast control room for OBS Studio. Paste a single 56-character Pi Mainnet public receive key (`G...`), add the local OBS Browser Source routes (`/overlay/alerts`, `/overlay/goal`, `/overlay/ticker`), and stream verified Pi tips live without custodial intermediaries, platform fees, external CDNs, or private keys.
 
 ---
