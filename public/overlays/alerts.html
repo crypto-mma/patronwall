@@ -9,23 +9,24 @@
 <body data-overlay="alerts">
   <div id="overlay-root" class="overlay-root alerts-stage">
     <div id="alert-card" class="alert-card is-empty" role="status" aria-live="polite">
-      <div class="alert-accent-bar" aria-hidden="true"></div>
-      <div class="alert-body">
-        <div class="alert-top">
-          <div class="alert-badges">
-            <span id="alert-badge-main" class="badge-pill badge-live">
-              <span class="badge-dot" aria-hidden="true"></span>
-              <span id="alert-badge-main-text">New Tip</span>
-            </span>
-            <span id="alert-badge-tier" class="badge-pill badge-subtle">Supporter</span>
-          </div>
-          <span id="alert-sender" class="alert-sender"></span>
-        </div>
-        <div class="alert-amount-row">
-          <span id="alert-amount" class="alert-amount"></span>
-          <span id="alert-tx" class="alert-tx"></span>
-        </div>
-        <p id="alert-message" class="alert-message"></p>
+      <div class="alert-pill-row">
+        <span id="alert-badge-main" class="badge-pill badge-cyan">
+          <span id="alert-badge-main-text">VERIFIED PI TIP · 0% FEE</span>
+        </span>
+        <span id="alert-badge-tier" class="badge-pill badge-subtle" hidden>Supporter</span>
+      </div>
+      <div class="alert-amount-row">
+        <span id="alert-amount" class="alert-amount tabular-nums">12.50 Pi</span>
+        <span class="alert-from-word">from</span>
+        <span id="alert-sender" class="alert-sender">@maya_builds</span>
+      </div>
+      <p id="alert-message" class="alert-message">"Keep building open-source Pi tools!"</p>
+      <div id="alert-shield-pill" class="alert-shield-pill">
+        <svg class="shield-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 12l2 2 4-4"/>
+          <circle cx="12" cy="12" r="9"/>
+        </svg>
+        <span id="alert-tx" class="tabular-nums">5-Layer Shield Cleared · 0ms XSS</span>
       </div>
     </div>
   </div>

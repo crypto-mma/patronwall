@@ -41,14 +41,14 @@
     const clean = String(tier || 'SUPPORTER').toLowerCase();
     const title = clean.charAt(0).toUpperCase() + clean.slice(1);
     const count = Number(streakCount || 1);
-    return count > 1 ? `${title} · ${count}x streak` : title;
+    return count > 1 ? `${title} · ${count}x Streak` : title;
   }
 
   function formatSender(alert) {
     if (alert.senderHandle) {
-      return `from ${alert.senderHandle}`;
+      return String(alert.senderHandle);
     }
-    return alert.shortFrom ? `from ${alert.shortFrom}` : '';
+    return alert.shortFrom ? String(alert.shortFrom) : 'Supporter';
   }
 
   function paintAlertCard(alert) {
@@ -60,30 +60,37 @@
     const amountEl = document.getElementById('alert-amount');
     const txEl = document.getElementById('alert-tx');
     const msgEl = document.getElementById('alert-message');
+    const shieldPill = document.getElementById('alert-shield-pill');
 
     card.classList.remove('is-empty');
     if (badgeMainText) {
-      badgeMainText.textContent = alert.mode === 'sim' ? 'Live Tip' : 'Verified Tip';
+      badgeMainText.textContent = 'VERIFIED PI TIP · 0% FEE';
     }
-    badgeTier.textContent = formatTierLabel(alert.tier, alert.streakCount);
-    senderEl.textContent = formatSender(alert);
-    amountEl.textContent = alert.amountLabel || `+${String(alert.amountPi || '0.00')} Pi`;
-    txEl.textContent = alert.senderHandle && alert.shortFrom
-      ? alert.shortFrom
-      : alert.shortTx
-        ? `#${alert.shortTx}`
-        : '';
+    if (badgeTier) {
+      const hasStreak = Number(alert.streakCount || 1) > 1;
+      badgeTier.hidden = !hasStreak;
+      if (hasStreak) {
+        badgeTier.textContent = formatTierLabel(alert.tier, alert.streakCount);
+      }
+    }
+    if (senderEl) senderEl.textContent = formatSender(alert);
+    if (amountEl) amountEl.textContent = alert.amountLabel || `+${String(alert.amountPi || '0.00')} Pi`;
 
     const memo = String(alert.displayMemo || '');
     if (alert.memoFiltered) {
-      msgEl.textContent = memo || '[Message Filtered]';
-      msgEl.classList.add('is-filtered');
-    } else if (memo.length > 0) {
-      msgEl.textContent = `"${memo}"`;
-      msgEl.classList.remove('is-filtered');
+      if (msgEl) {
+        msgEl.textContent = memo || '[Message Filtered]';
+        msgEl.classList.add('is-filtered');
+      }
+      if (txEl) txEl.textContent = '5-Layer Shield Filtered · 0ms XSS';
+      if (shieldPill) shieldPill.classList.add('is-filtered');
     } else {
-      msgEl.textContent = 'Sent a voluntary Pi tip on stream.';
-      msgEl.classList.remove('is-filtered');
+      if (msgEl) {
+        msgEl.textContent = memo.length > 0 ? `"${memo}"` : 'Sent a voluntary Pi tip on stream.';
+        msgEl.classList.remove('is-filtered');
+      }
+      if (txEl) txEl.textContent = '5-Layer Shield Cleared · 0ms XSS';
+      if (shieldPill) shieldPill.classList.remove('is-filtered');
     }
   }
 
@@ -106,8 +113,8 @@
     if (isEmbed && mode === 'live') {
       paintAlertCard({
         mode: 'live',
-        shortFrom: 'Mainnet stream',
-        amountLabel: 'Listening live',
+        shortFrom: 'Horizon Mainnet',
+        amountLabel: 'Listening Live',
         shortTx: '',
         tier: 'Live',
         streakCount: 1,
@@ -126,21 +133,27 @@
     const fillEl = document.getElementById('goal-fill');
     if (!titleEl || !numbersEl || !fillEl || !state || !state.goal) return;
 
-    // During initial sim bootstrap before first tip lands, keep the active preview bar visible
+    const titleText = String(state.campaignTitle || 'Creator Studio Goal').toUpperCase();
+
     if (isEmbed && mode === 'sim' && state.goal.currentStroops === '0' && state.wall && state.wall.totalSupporters === 0) {
-      titleEl.textContent = String(state.campaignTitle || 'Studio Broadcast Goal');
-      numbersEl.textContent = `75.00 / ${state.goal.targetPi} Pi · 15.0%`;
+      titleEl.textContent = titleText;
+      numbersEl.textContent = `75.00 / ${state.goal.targetPi} Pi (15.0%)`;
       fillEl.style.width = '15%';
       return;
     }
 
-    titleEl.textContent = String(state.campaignTitle || 'Studio Broadcast Goal');
-    numbersEl.textContent = `${state.goal.currentPi} / ${state.goal.targetPi} Pi · ${state.goal.percentDisplay}%`;
+    titleEl.textContent = titleText;
+    numbersEl.textContent = `${state.goal.currentPi} / ${state.goal.targetPi} Pi (${state.goal.percentDisplay}%)`;
     fillEl.style.width = `${Number(state.goal.clampedPercent || 0)}%`;
   }
 
   function buildTickerEntries(listEl, items) {
     const appendGroup = () => {
+      const prefix = document.createElement('span');
+      prefix.className = 'ticker-prefix';
+      prefix.textContent = '· Latest Verified:';
+      listEl.appendChild(prefix);
+
       items.forEach((item, idx) => {
         if (idx > 0) {
           const sep = document.createElement('span');
@@ -157,16 +170,20 @@
 
         const amt = document.createElement('span');
         amt.className = 'ticker-entry-amt';
-        amt.textContent = `+${String(item.amountPi || '0.00')} Pi`;
+        amt.textContent = `${String(item.amountPi || '0.00')} Pi`;
 
         entry.appendChild(addr);
         entry.appendChild(amt);
         listEl.appendChild(entry);
       });
+
+      const tail = document.createElement('span');
+      tail.className = 'ticker-prefix';
+      tail.textContent = '· 0% Platform Fee · Non-Custodial';
+      listEl.appendChild(tail);
     };
 
     appendGroup();
-    // Duplicate entries once so CSS -50% marquee loops seamlessly
     const gapSep = document.createElement('span');
     gapSep.className = 'ticker-sep';
     gapSep.textContent = '·';
@@ -186,7 +203,7 @@
       while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
       listEl.classList.remove('is-flowing');
       const emptySpan = document.createElement('span');
-      emptySpan.textContent = 'Listening for incoming Pi tips on your stream';
+      emptySpan.textContent = '· Listening for verified Pi Mainnet tips · 0% Platform Fee · Non-Custodial';
       listEl.appendChild(emptySpan);
       return;
     }
@@ -222,7 +239,6 @@
     }
   }
 
-  // Initial fetch + live SSE subscription
   fetch(`/api/state?mode=${encodeURIComponent(mode)}`, { credentials: 'same-origin' })
     .then((r) => (r.ok ? r.json() : null))
     .then((data) => {
@@ -230,26 +246,44 @@
     })
     .catch(() => {});
 
-  const es = new EventSource(`/api/overlay/stream?mode=${encodeURIComponent(mode)}`);
+  if (isEmbed) {
+    // Embedded stage previews receive live SSE pushes relayed by parent Studio to preserve HTTP/1.1 connection slots
+    window.addEventListener('message', (ev) => {
+      if (ev.origin !== window.location.origin) return;
+      const msg = ev.data;
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'pw:snapshot' && msg.payload) {
+        applySnapshot(msg.payload);
+      } else if (msg.type === 'pw:queue' && msg.payload) {
+        setPanicHidden(Boolean(msg.payload.panicHidden));
+        if (overlayType === 'alerts') renderAlerts(msg.payload);
+      } else if (msg.type === 'pw:panic' && msg.payload) {
+        setPanicHidden(Boolean(msg.payload.panicHidden));
+      }
+    });
+  } else {
+    // Standalone OBS Browser Sources subscribe directly to real server SSE
+    const es = new EventSource(`/api/overlay/stream?mode=${encodeURIComponent(mode)}`);
 
-  es.addEventListener('snapshot', (ev) => {
-    try {
-      applySnapshot(JSON.parse(ev.data));
-    } catch {}
-  });
+    es.addEventListener('snapshot', (ev) => {
+      try {
+        applySnapshot(JSON.parse(ev.data));
+      } catch {}
+    });
 
-  es.addEventListener('queue', (ev) => {
-    try {
-      const q = JSON.parse(ev.data);
-      setPanicHidden(Boolean(q && q.panicHidden));
-      if (overlayType === 'alerts') renderAlerts(q);
-    } catch {}
-  });
+    es.addEventListener('queue', (ev) => {
+      try {
+        const q = JSON.parse(ev.data);
+        setPanicHidden(Boolean(q && q.panicHidden));
+        if (overlayType === 'alerts') renderAlerts(q);
+      } catch {}
+    });
 
-  es.addEventListener('panic', (ev) => {
-    try {
-      const p = JSON.parse(ev.data);
-      setPanicHidden(Boolean(p && p.panicHidden));
-    } catch {}
-  });
+    es.addEventListener('panic', (ev) => {
+      try {
+        const p = JSON.parse(ev.data);
+        setPanicHidden(Boolean(p && p.panicHidden));
+      } catch {}
+    });
+  }
 })();

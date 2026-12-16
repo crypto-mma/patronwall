@@ -1,6 +1,6 @@
 /**
- * PatronWall v1.1.0 Studio Client Controller.
- * 100% textContent and DOM element creation APIs (ZERO unsafe DOM sinks).
+ * PatronWall v1.1.0 Studio Client Controller (Stitch OBS Broadcast Control Room).
+ * 100% textContent and safe DOM creation APIs (ZERO unsafe DOM sinks).
  */
 (function () {
   'use strict';
@@ -8,7 +8,7 @@
   const AUTO_STREAM_INTERVAL_MS = 5200;
 
   const state = {
-    activeMode: 'sim', // 'sim' (live demo broadcast on load) | 'live' (Pi Mainnet)
+    activeMode: 'sim', // 'sim' (Simulated Tip Studio on load) | 'live' (Live Mainnet Firehose)
     activeView: 'control-room', // 'control-room' | 'safety' | 'streak-wall' | 'qr-export'
     stageBg: 'dark',
     autoStream: true,
@@ -17,8 +17,8 @@
     liveSnapshot: null,
     simSnapshot: null,
     firehoseSnapshot: null,
-    liveEs: null,
-    simEs: null,
+    activeEs: null,
+    renderedQrKey: '',
   };
 
   const els = {
@@ -32,14 +32,11 @@
     degradedBanner: document.getElementById('degraded-banner'),
     degradedDetail: document.getElementById('degraded-detail'),
 
-    sourceDot: document.getElementById('source-dot'),
-    sourceTitle: document.getElementById('source-title'),
-    sourceSub: document.getElementById('source-sub'),
-    modeToggleBtn: document.getElementById('mode-toggle-btn'),
-    modeToggleLabel: document.getElementById('mode-toggle-label'),
+    headerStatusDot: document.getElementById('header-status-dot'),
+    headerStatusLabel: document.getElementById('header-status-label'),
 
-    stagePanicBtn: document.getElementById('stage-panic-btn'),
-    stagePanicLabel: document.getElementById('stage-panic-label'),
+    panicHideBtn: document.getElementById('panic-hide-btn'),
+    panicHideLabel: document.getElementById('panic-hide-label'),
     panicVeil: document.getElementById('panic-veil'),
 
     obsMonitor: document.getElementById('obs-monitor'),
@@ -47,41 +44,52 @@
     obsRouteSelect: document.getElementById('obs-route-select'),
     copyObsBtn: document.getElementById('copy-obs-btn'),
     copyObsLabel: document.getElementById('copy-obs-label'),
+    testTipBtn: document.getElementById('test-tip-btn'),
     copyRouteButtons: Array.from(document.querySelectorAll('[data-copy-route]')),
 
     iframeGoal: document.getElementById('stage-iframe-goal'),
     iframeAlerts: document.getElementById('stage-iframe-alerts'),
     iframeTicker: document.getElementById('stage-iframe-ticker'),
-    stageModeCaption: document.getElementById('stage-mode-caption'),
-    stageGoalCaption: document.getElementById('stage-goal-caption'),
 
     queueMeta: document.getElementById('queue-meta'),
     queueNowPlaying: document.getElementById('queue-now-playing'),
-    queueStateTag: document.getElementById('queue-state-tag'),
     queueProgress: document.getElementById('queue-progress'),
     btnSkip: document.getElementById('btn-skip'),
     btnReplay: document.getElementById('btn-replay'),
     btnPause: document.getElementById('btn-pause'),
+    btnPauseLabel: document.getElementById('btn-pause-label'),
 
-    sidecarDemoPanel: document.getElementById('sidecar-demo-panel'),
-    sidecarLivePanel: document.getElementById('sidecar-live-panel'),
+    modeLiveBtn: document.getElementById('mode-live-btn'),
+    modeSimBtn: document.getElementById('mode-sim-btn'),
     autostreamToggleBtn: document.getElementById('autostream-toggle-btn'),
-    quickTipBtn: document.getElementById('quick-tip-btn'),
-    quickStreakBtn: document.getElementById('quick-streak-btn'),
-    gotoSafetyBtn: document.getElementById('goto-safety-btn'),
-    recentTipsList: document.getElementById('recent-tips-list'),
-
+    liveStreamDot: document.getElementById('live-stream-dot'),
     liveStreamStatus: document.getElementById('live-stream-status'),
     firehoseToggleBtn: document.getElementById('firehose-toggle-btn'),
     firehoseToggleLabel: document.getElementById('firehose-toggle-label'),
     fhScanned: document.getElementById('fh-scanned'),
+    fhScannedLabel: document.getElementById('fh-scanned-label'),
     fhBlocked: document.getElementById('fh-blocked'),
     firehoseFeed: document.getElementById('firehose-feed'),
 
+    // Bottom 3-Panel Studio Telemetry Row (Control Room)
+    gotoSafetyBtn: document.getElementById('goto-safety-btn'),
+    gotoStreakBtn: document.getElementById('goto-streak-btn'),
+    homeKpiDust: document.getElementById('home-kpi-dust'),
+    homeKpiPhishing: document.getElementById('home-kpi-phishing'),
+    homeKpiXss: document.getElementById('home-kpi-xss'),
+    homeKpiDupes: document.getElementById('home-kpi-dupes'),
+    homeStreakList: document.getElementById('home-streak-list'),
+    homeQrBox: document.getElementById('home-qr-box'),
+    homeReceiveQrImg: document.getElementById('home-receive-qr-img'),
+    homeQrScopeLabel: document.getElementById('home-qr-scope-label'),
+    homeReceiveAddress: document.getElementById('home-receive-address'),
+    homeCopyAddrBtn: document.getElementById('home-copy-addr-btn'),
+    homeCopyAddrLabel: document.getElementById('home-copy-addr-label'),
+
+    // Shield Telemetry full tab
     scenarioGrid: document.getElementById('scenario-grid'),
     simResetBtn: document.getElementById('sim-reset-btn'),
     simFeedback: document.getElementById('sim-feedback'),
-
     kpiDust: document.getElementById('kpi-dust'),
     kpiPhishing: document.getElementById('kpi-phishing'),
     kpiXss: document.getElementById('kpi-xss'),
@@ -89,9 +97,12 @@
     shieldScopeTag: document.getElementById('shield-scope-tag'),
     quarantineFeed: document.getElementById('quarantine-feed'),
 
+    // Streak Wall full tab
     wallSummaryPill: document.getElementById('wall-summary-pill'),
     supporterList: document.getElementById('supporter-list'),
 
+    // QR Export full tab
+    exportQrBox: document.getElementById('export-qr-box'),
     receiveQrImg: document.getElementById('receive-qr-img'),
     qrScopeLabel: document.getElementById('qr-scope-label'),
     receiveAddressText: document.getElementById('receive-address-text'),
@@ -100,6 +111,7 @@
     exportHtmlLink: document.getElementById('export-html-link'),
     exportSvgLink: document.getElementById('export-svg-link'),
 
+    // Stream Settings modal
     openSettingsBtn: document.getElementById('open-settings-btn'),
     closeSettingsBtn: document.getElementById('close-settings-btn'),
     cancelSettingsBtn: document.getElementById('cancel-settings-btn'),
@@ -141,6 +153,11 @@
     } catch {
       return '0.00';
     }
+  }
+
+  function shortenKeyForCard(addr) {
+    if (!addr || addr.length < 24) return addr || '';
+    return `${addr.slice(0, 6)}...${addr.slice(-16)}`;
   }
 
   async function apiPost(url, payload) {
@@ -206,7 +223,7 @@
     });
   }
 
-  function renderSourceBar(snap) {
+  function renderModeAndStatus(snap) {
     const isSim = currentMode() === 'sim';
     const h = snap?.horizon || { status: 'IDLE' };
     const fh = snap?.firehose || state.firehoseSnapshot;
@@ -221,31 +238,48 @@
       }
     }
 
-    if (isSim) {
-      if (els.sourceDot) els.sourceDot.classList.remove('is-idle');
-      if (els.sourceTitle) els.sourceTitle.textContent = 'Live Demo Broadcast';
-      if (els.sourceSub) {
-        els.sourceSub.textContent = state.autoStream
-          ? 'Auto-streaming supporter tips onto the OBS stage'
-          : 'Demo broadcast paused · click a trigger to fire an alert';
-      }
-      if (els.modeToggleLabel) els.modeToggleLabel.textContent = 'Switch to Live Mainnet';
-      if (els.modeToggleBtn) els.modeToggleBtn.classList.remove('is-mainnet');
-    } else {
-      const liveConnected = h.status === 'LIVE' || (fh && fh.status === 'LIVE');
-      if (els.sourceDot) els.sourceDot.classList.toggle('is-idle', !liveConnected);
-      if (els.sourceTitle) els.sourceTitle.textContent = 'Live Pi Mainnet';
-      if (els.sourceSub) {
-        els.sourceSub.textContent = liveConnected
-          ? 'Connected to live Pi Mainnet payments'
-          : 'Read-only live Pi Mainnet stream ready to connect';
-      }
-      if (els.modeToggleLabel) els.modeToggleLabel.textContent = 'Switch to Demo Stage';
-      if (els.modeToggleBtn) els.modeToggleBtn.classList.add('is-mainnet');
+    if (els.modeLiveBtn) {
+      els.modeLiveBtn.classList.toggle('is-active', !isSim);
+      els.modeLiveBtn.setAttribute('aria-pressed', !isSim ? 'true' : 'false');
+    }
+    if (els.modeSimBtn) {
+      els.modeSimBtn.classList.toggle('is-active', isSim);
+      els.modeSimBtn.setAttribute('aria-pressed', isSim ? 'true' : 'false');
     }
 
-    if (els.sidecarDemoPanel) els.sidecarDemoPanel.hidden = !isSim;
-    if (els.sidecarLivePanel) els.sidecarLivePanel.hidden = isSim;
+    if (els.autostreamToggleBtn) {
+      els.autostreamToggleBtn.hidden = !isSim;
+    }
+
+    const fhActive = Boolean(fh && (fh.status === 'LIVE' || fh.status === 'CONNECTING' || fh.status === 'DEGRADED'));
+    const liveConnected = h.status === 'LIVE' || (fh && fh.status === 'LIVE');
+
+    if (els.headerStatusDot) {
+      els.headerStatusDot.classList.toggle('is-idle', !isSim && !liveConnected);
+    }
+    if (els.headerStatusLabel) {
+      els.headerStatusLabel.textContent = 'HORIZON MAINNET · ZERO-SECRET';
+    }
+
+    if (els.liveStreamDot) {
+      els.liveStreamDot.classList.toggle('is-idle', !isSim && !fhActive && h.status !== 'LIVE');
+    }
+
+    if (els.liveStreamStatus && !fhActive) {
+      els.liveStreamStatus.textContent = 'Read-Only Horizon SSE · 0% Fee';
+    }
+
+    // Populate the 2 sidecar metric boxes with real firehose metrics when active, or real session shield/event metrics in sim mode
+    if (!fhActive) {
+      const shield = snap?.shield || {};
+      const recentCount = Array.isArray(snap?.recentEvents) ? snap.recentEvents.length : 0;
+      const blockedCount = Number(shield.dustQuarantined || 0) + Number(shield.phishingUrlBlocked || 0);
+      if (els.fhScanned) els.fhScanned.textContent = String(recentCount + Number(shield.dustQuarantined || 0));
+      if (els.fhScannedLabel) {
+        els.fhScannedLabel.textContent = isSim ? 'Session Scanned' : 'Mainnet Scanned';
+      }
+      if (els.fhBlocked) els.fhBlocked.textContent = String(blockedCount);
+    }
   }
 
   function renderQueue(queueState) {
@@ -259,86 +293,52 @@
     };
 
     const durSec = (Number(q.durationMs || 5000) / 1000).toFixed(1);
+    const paused = Boolean(q.paused);
+    const hidden = Boolean(q.panicHidden);
+    const activeCount = q.current ? 1 : 0;
+
     if (els.queueMeta) {
-      els.queueMeta.textContent = q.queuedCount > 0
-        ? `${q.queuedCount} waiting · ${durSec}s`
-        : `${durSec}s display`;
+      if (hidden) {
+        els.queueMeta.textContent = `HIDDEN · ${durSec}s`;
+      } else if (paused) {
+        els.queueMeta.textContent = `PAUSED · ${durSec}s`;
+      } else if (q.queuedCount > 0) {
+        els.queueMeta.textContent = `${activeCount} ACTIVE (+${q.queuedCount}) · ${durSec}s`;
+      } else {
+        els.queueMeta.textContent = `${activeCount} ACTIVE · ${durSec}s`;
+      }
     }
 
     if (q.current) {
       const who = q.current.senderHandle || q.current.shortFrom || 'Supporter';
       if (els.queueNowPlaying) {
-        els.queueNowPlaying.textContent = `${who} · +${q.current.amountPi} Pi`;
+        els.queueNowPlaying.textContent = `On Air: ${who} · +${q.current.amountPi} Pi`;
       }
       const pct = Math.min(100, Math.round(((q.elapsedMs || 0) / (q.durationMs || 5000)) * 100));
       if (els.queueProgress) {
-        els.queueProgress.style.width = `${Math.max(18, pct)}%`;
+        els.queueProgress.style.width = `${Math.max(22, pct)}%`;
       }
     } else if (currentMode() === 'sim') {
-      if (els.queueNowPlaying) els.queueNowPlaying.textContent = 'Next supporter tip arriving...';
+      if (els.queueNowPlaying) els.queueNowPlaying.textContent = 'Ready · Next verified tip incoming';
       if (els.queueProgress) els.queueProgress.style.width = '18%';
     } else {
-      if (els.queueNowPlaying) els.queueNowPlaying.textContent = 'Listening for incoming tips';
-      if (els.queueProgress) els.queueProgress.style.width = '0%';
+      if (els.queueNowPlaying) els.queueNowPlaying.textContent = 'Listening for incoming Mainnet tips';
+      if (els.queueProgress) els.queueProgress.style.width = '8%';
     }
 
-    const paused = Boolean(q.paused);
-    const hidden = Boolean(q.panicHidden);
-
-    if (els.queueStateTag) {
-      els.queueStateTag.textContent = hidden ? 'Hidden' : paused ? 'Paused' : 'Live';
-      els.queueStateTag.classList.toggle('is-live', !hidden && !paused);
-    }
-    if (els.btnPause) {
-      els.btnPause.textContent = paused ? 'Resume' : 'Pause';
+    if (els.btnPauseLabel) {
+      els.btnPauseLabel.textContent = paused ? 'Resume' : 'Pause Queue';
     }
     if (els.panicVeil) {
       els.panicVeil.hidden = !hidden;
     }
-    if (els.stagePanicBtn) {
-      els.stagePanicBtn.classList.toggle('is-active', hidden);
-      els.stagePanicBtn.setAttribute('aria-pressed', hidden ? 'true' : 'false');
+    if (els.panicHideBtn) {
+      els.panicHideBtn.classList.toggle('is-active', hidden);
+      els.panicHideBtn.setAttribute('aria-pressed', hidden ? 'true' : 'false');
     }
-    if (els.stagePanicLabel) {
-      els.stagePanicLabel.textContent = hidden ? 'Restore Overlays' : 'Panic Hide';
+    if (els.panicHideLabel) {
+      els.panicHideLabel.textContent = hidden ? 'Restore Overlays' : 'Panic Hide';
     }
-  }
-
-  function renderRecentTips(snap) {
-    if (!els.recentTipsList || !snap) return;
-    const verified = (Array.isArray(snap.recentEvents) ? snap.recentEvents : [])
-      .filter((ev) => ev.status === 'verified')
-      .slice(0, 4);
-
-    if (verified.length === 0) return;
-
-    clearChildren(els.recentTipsList);
-    verified.forEach((ev) => {
-      const row = document.createElement('div');
-      row.className = 'recent-row';
-
-      const main = document.createElement('div');
-      main.className = 'recent-main';
-
-      const sender = document.createElement('span');
-      sender.className = 'recent-sender';
-      sender.textContent = ev.senderHandle || ev.shortFrom;
-
-      const memo = document.createElement('span');
-      memo.className = 'recent-memo';
-      memo.textContent = ev.displayMemo || 'Direct Pi tip';
-
-      main.appendChild(sender);
-      main.appendChild(memo);
-
-      const amt = document.createElement('span');
-      amt.className = 'recent-amt';
-      amt.textContent = `+${ev.amountPi} Pi`;
-
-      row.appendChild(main);
-      row.appendChild(amt);
-      els.recentTipsList.appendChild(row);
-    });
   }
 
   function renderFirehose(fh) {
@@ -347,50 +347,54 @@
 
     const active = fh.status === 'LIVE' || fh.status === 'CONNECTING' || fh.status === 'DEGRADED';
     if (els.firehoseToggleLabel) {
-      els.firehoseToggleLabel.textContent = active ? 'Stop Live Stream' : 'Start Live Stream';
+      els.firehoseToggleLabel.textContent = active ? 'Stop Live Firehose' : 'Subscribe Live Firehose';
     }
     if (els.liveStreamStatus) {
       els.liveStreamStatus.textContent = fh.status === 'LIVE'
-        ? `Connected${fh.lastLedger > 0 ? ` · Ledger ${fh.lastLedger}` : ''}`
+        ? `Horizon SSE Live${fh.lastLedger > 0 ? ` · Ledger ${fh.lastLedger}` : ''}`
         : active
-          ? 'Connecting...'
-          : 'Ready';
+          ? 'Connecting to Pi Mainnet Horizon SSE...'
+          : 'Read-Only Horizon SSE · 0% Fee';
     }
     if (els.firehoseToggleBtn) {
-      els.firehoseToggleBtn.classList.toggle('btn-accent', !active);
-      els.firehoseToggleBtn.classList.toggle('btn-subtle', active);
+      els.firehoseToggleBtn.classList.toggle('btn-primary', !active);
+      els.firehoseToggleBtn.classList.toggle('btn-surface', active);
     }
 
-    if (els.fhScanned) els.fhScanned.textContent = String(fh.totalScanned || 0);
-    if (els.fhBlocked) {
-      els.fhBlocked.textContent = String((fh.dustBlocked || 0) + (fh.phishingUrlBlocked || 0));
+    if (active) {
+      if (els.fhScanned) els.fhScanned.textContent = String(fh.totalScanned || 0);
+      if (els.fhScannedLabel) els.fhScannedLabel.textContent = 'Mainnet Scanned';
+      if (els.fhBlocked) {
+        els.fhBlocked.textContent = String((fh.dustBlocked || 0) + (fh.phishingUrlBlocked || 0));
+      }
     }
 
     if (!els.firehoseFeed) return;
     clearChildren(els.firehoseFeed);
     const items = Array.isArray(fh.recentItems) ? fh.recentItems : [];
     if (items.length === 0) {
-      const row = document.createElement('div');
-      row.className = 'firehose-row';
-      const txt = document.createElement('span');
-      txt.className = 'firehose-row-text';
-      txt.textContent = active
+      const empty = document.createElement('div');
+      empty.className = 'empty-note';
+      empty.textContent = active
         ? 'Connected to Pi Mainnet. Waiting for the next ledger payments...'
-        : 'Click Start Live Stream to inspect live Pi Mainnet payments.';
-      row.appendChild(txt);
-      els.firehoseFeed.appendChild(row);
+        : 'Subscribe to Live Mainnet Firehose from Control Room to inspect incoming ledger payments.';
+      els.firehoseFeed.appendChild(empty);
       return;
     }
 
-    items.slice(0, 10).forEach((item) => {
+    items.slice(0, 8).forEach((item) => {
       const row = document.createElement('div');
-      row.className = 'firehose-row';
+      row.className = 'feed-row';
 
-      const txt = document.createElement('span');
-      txt.className = 'firehose-row-text';
+      const main = document.createElement('div');
+      main.className = 'feed-main';
+
+      const primary = document.createElement('span');
+      primary.className = 'feed-primary tabular-nums';
       const piVal = formatStroopsText(item.amountStroops);
       const memoPart = item.rawMemoPreview ? ` · ${item.rawMemoPreview}` : '';
-      txt.textContent = `${piVal} Pi${memoPart}`;
+      primary.textContent = `${piVal} Pi${memoPart}`;
+      main.appendChild(primary);
 
       const badge = document.createElement('span');
       if (item.status === 'quarantined_spam' || item.memoFiltered) {
@@ -401,7 +405,7 @@
         badge.textContent = 'Verified';
       }
 
-      row.appendChild(txt);
+      row.appendChild(main);
       row.appendChild(badge);
       els.firehoseFeed.appendChild(row);
     });
@@ -410,10 +414,20 @@
   function renderShieldTelemetry(snap) {
     if (!snap || !snap.shield) return;
     const s = snap.shield;
-    if (els.kpiDust) els.kpiDust.textContent = String(s.dustQuarantined || 0);
-    if (els.kpiPhishing) els.kpiPhishing.textContent = String(s.phishingUrlBlocked || 0);
-    if (els.kpiXss) els.kpiXss.textContent = `${Number(s.xssExposurePercent || 0)}%`;
-    if (els.kpiDupes) els.kpiDupes.textContent = String(s.replayDupesStopped || 0);
+    const dustStr = String(s.dustQuarantined || 0);
+    const phishStr = String(s.phishingUrlBlocked || 0);
+    const xssStr = `${Number(s.xssExposurePercent || 0)}%`;
+    const dupesStr = String(s.replayDupesStopped || 0);
+
+    if (els.homeKpiDust) els.homeKpiDust.textContent = dustStr;
+    if (els.homeKpiPhishing) els.homeKpiPhishing.textContent = phishStr;
+    if (els.homeKpiXss) els.homeKpiXss.textContent = xssStr;
+    if (els.homeKpiDupes) els.homeKpiDupes.textContent = dupesStr;
+
+    if (els.kpiDust) els.kpiDust.textContent = dustStr;
+    if (els.kpiPhishing) els.kpiPhishing.textContent = phishStr;
+    if (els.kpiXss) els.kpiXss.textContent = xssStr;
+    if (els.kpiDupes) els.kpiDupes.textContent = dupesStr;
     if (els.shieldScopeTag) {
       els.shieldScopeTag.textContent = snap.mode === 'sim' ? 'Demo session' : 'Live ledger';
     }
@@ -437,7 +451,7 @@
       left.className = 'feed-main';
 
       const primary = document.createElement('span');
-      primary.className = 'feed-primary';
+      primary.className = 'feed-primary tabular-nums';
       const amt = formatStroopsText(entry.amountStroops);
       const preview = entry.memoPreview ? ` · ${entry.memoPreview}` : '';
       primary.textContent = `${amt} Pi${preview}`;
@@ -459,8 +473,62 @@
     });
   }
 
+  function renderHomeStreakTop3(snap) {
+    if (!els.homeStreakList || !snap || !snap.wall) return;
+    const list = Array.isArray(snap.wall.supporters) ? snap.wall.supporters : [];
+    clearChildren(els.homeStreakList);
+
+    if (list.length === 0) {
+      const row = document.createElement('div');
+      row.className = 'streak-mini-row';
+      const msg = document.createElement('span');
+      msg.className = 'feed-secondary';
+      msg.textContent = snap.mode === 'sim'
+        ? 'Trigger a verified tip to populate the 30-day streak wall.'
+        : 'No verified Mainnet supporters recorded yet.';
+      row.appendChild(msg);
+      els.homeStreakList.appendChild(row);
+      return;
+    }
+
+    list.slice(0, 3).forEach((sup, idx) => {
+      const row = document.createElement('div');
+      row.className = 'streak-mini-row';
+
+      const left = document.createElement('div');
+      left.className = 'streak-mini-left';
+
+      const rank = document.createElement('span');
+      rank.className = idx === 0 ? 'rank-badge is-top tabular-nums' : 'rank-badge tabular-nums';
+      rank.textContent = String(idx + 1);
+
+      const handle = document.createElement('span');
+      handle.className = 'streak-handle';
+      handle.textContent = sup.senderHandle || sup.shortAddress;
+
+      const streak = document.createElement('span');
+      streak.className = idx < 2 ? 'streak-pill is-emerald tabular-nums' : 'streak-pill tabular-nums';
+      const count = Number(sup.streakCount || 1);
+      streak.textContent = count > 1 ? `${count}x Streak` : '30d Active';
+
+      left.appendChild(rank);
+      left.appendChild(handle);
+      left.appendChild(streak);
+
+      const amt = document.createElement('span');
+      amt.className = idx === 0 ? 'streak-amt is-top tabular-nums' : 'streak-amt tabular-nums';
+      amt.textContent = `${sup.rolling30dPi} Pi`;
+
+      row.appendChild(left);
+      row.appendChild(amt);
+      els.homeStreakList.appendChild(row);
+    });
+  }
+
   function renderSupporterWall(snap) {
     if (!snap || !snap.wall) return;
+    renderHomeStreakTop3(snap);
+
     const wall = snap.wall;
     if (els.wallSummaryPill) {
       els.wallSummaryPill.textContent = `${wall.active30dSupporters || 0} active · ${wall.totalRolling30dPi || '0.00'} Pi (30d)`;
@@ -474,8 +542,8 @@
       empty.className = 'empty-note';
       empty.textContent =
         snap.mode === 'sim'
-          ? 'No supporters in this demo session yet. Trigger a tip in Control Room or Safety.'
-          : 'No live Mainnet tips recorded yet. Configure your public G... key in Stream Settings.';
+          ? 'No supporters in this demo session yet. Trigger a verified tip in Control Room or Shield Telemetry.'
+          : 'No live Mainnet tips recorded yet. Configure your public G... key in Go On Air settings.';
       els.supporterList.appendChild(empty);
       return;
     }
@@ -538,10 +606,56 @@
     });
   }
 
+  async function hydrateInlineQrSvgs(mode, activeAddr) {
+    const cacheKey = `${mode}:${activeAddr || 'default'}`;
+    if (state.renderedQrKey === cacheKey) return;
+    const qrUrl = `/api/qr.svg?mode=${encodeURIComponent(mode)}&k=${encodeURIComponent((activeAddr || 'init').slice(-8))}`;
+
+    // Always keep img fallback src in sync first
+    if (els.homeReceiveQrImg) els.homeReceiveQrImg.src = qrUrl;
+    if (els.receiveQrImg) els.receiveQrImg.src = qrUrl;
+
+    if (typeof DOMParser !== 'function' || typeof document.importNode !== 'function') {
+      state.renderedQrKey = cacheKey;
+      return;
+    }
+
+    try {
+      const res = await fetch(qrUrl, { credentials: 'same-origin' });
+      if (!res.ok) return;
+      const svgText = await res.text();
+      const parser = new DOMParser();
+      const parsed = parser.parseFromString(svgText, 'image/svg+xml');
+      const svgRoot = parsed && parsed.documentElement;
+      if (!svgRoot || svgRoot.nodeName.toLowerCase() !== 'svg') return;
+
+      [els.homeQrBox, els.exportQrBox].forEach((container) => {
+        if (!container) return;
+        const imported = document.importNode(svgRoot, true);
+        imported.setAttribute('class', 'qr-svg');
+        clearChildren(container);
+        container.appendChild(imported);
+      });
+      state.renderedQrKey = cacheKey;
+    } catch {
+      // Keep <img> fallback intact on transient network failure
+    }
+  }
+
   function renderQrAndExports(snap) {
     if (!snap) return;
     const mode = snap.mode;
     const activeAddr = snap.activeAddress || '';
+
+    if (els.homeQrScopeLabel) {
+      els.homeQrScopeLabel.textContent = mode === 'sim' ? 'Pi Mainnet Public Key (Demo)' : 'Pi Mainnet Public Key';
+    }
+    if (els.homeReceiveAddress) {
+      els.homeReceiveAddress.textContent = activeAddr
+        ? shortenKeyForCard(activeAddr)
+        : 'Set G... key in Go On Air';
+      els.homeReceiveAddress.title = activeAddr || '';
+    }
 
     if (els.qrScopeLabel) {
       els.qrScopeLabel.textContent =
@@ -551,11 +665,11 @@
     }
     if (els.receiveAddressText) {
       els.receiveAddressText.textContent =
-        activeAddr || 'Configure your G... address in Stream Settings';
+        activeAddr || 'Configure your G... address in Go On Air settings';
     }
-    if (els.receiveQrImg) {
-      els.receiveQrImg.src = `/api/qr.svg?mode=${encodeURIComponent(mode)}&k=${encodeURIComponent(activeAddr.slice(-8) || 'init')}`;
-    }
+
+    hydrateInlineQrSvgs(mode, activeAddr);
+
     if (els.exportHtmlLink) {
       els.exportHtmlLink.href = `/api/export/supporters.html?mode=${encodeURIComponent(mode)}&download=1`;
     }
@@ -598,36 +712,39 @@
     });
   }
 
+  function relayToStageIframes(type, payload) {
+    const origin = (window && window.location && window.location.origin) || '*';
+    [els.iframeGoal, els.iframeAlerts, els.iframeTicker].forEach((iframe) => {
+      try {
+        if (iframe && iframe.contentWindow && typeof iframe.contentWindow.postMessage === 'function') {
+          iframe.contentWindow.postMessage({ type, payload }, origin);
+        }
+      } catch {}
+    });
+  }
+
   function renderActiveView() {
     const snap = currentSnapshot();
     if (!snap) return;
 
-    const mode = snap.mode;
-    if (els.stageModeCaption) {
-      els.stageModeCaption.textContent =
-        mode === 'sim'
-          ? 'Live preview of OBS alerts, goal bar, and supporter ticker'
-          : 'Live Pi Mainnet creator overlay preview';
-    }
-    if (snap.goal && els.stageGoalCaption) {
-      els.stageGoalCaption.textContent =
-        `Goal: ${snap.goal.currentPi} / ${snap.goal.targetPi} Pi (${snap.goal.percentDisplay}%)`;
-    }
-
-    renderSourceBar(snap);
+    renderModeAndStatus(snap);
     renderQueue(snap.queue);
-    renderRecentTips(snap);
     renderShieldTelemetry(snap);
     renderSupporterWall(snap);
     renderQrAndExports(snap);
     renderScenarios(snap.scenarios);
     if (snap.firehose) renderFirehose(snap.firehose);
+    relayToStageIframes('pw:snapshot', snap);
 
     if (snap.previewMode === false) {
-      if (els.modeToggleBtn) els.modeToggleBtn.hidden = true;
+      if (els.modeSimBtn) els.modeSimBtn.disabled = true;
+      if (els.testTipBtn) {
+        els.testTipBtn.disabled = true;
+        els.testTipBtn.title = 'Enable PREVIEW_MODE=true to run simulated tips';
+      }
       if (els.firehoseToggleBtn) {
         els.firehoseToggleBtn.disabled = true;
-        els.firehoseToggleBtn.title = 'Enable PREVIEW_MODE=true to subscribe to Live Mainnet stream';
+        els.firehoseToggleBtn.title = 'Enable PREVIEW_MODE=true to subscribe to Live Mainnet Firehose';
       }
     }
   }
@@ -644,8 +761,10 @@
 
   function switchMode(nextMode) {
     state.activeMode = nextMode === 'sim' ? 'sim' : 'live';
+    state.renderedQrKey = '';
     syncStageIframes();
     renderActiveView();
+    connectStreams();
     syncAutoStreamTimer();
   }
 
@@ -703,6 +822,7 @@
         const snap = currentSnapshot();
         if (snap) snap.queue = res.queue;
         renderQueue(res.queue);
+        relayToStageIframes('pw:queue', res.queue);
       }
     } catch (err) {
       if (els.simFeedback) els.simFeedback.textContent = `Queue action error: ${err.message}`;
@@ -741,7 +861,7 @@
     try {
       const res = await apiPost('/api/firehose/subscribe', { active: !currentlyActive });
       if (res.firehose) renderFirehose(res.firehose);
-      renderSourceBar(currentSnapshot());
+      renderModeAndStatus(currentSnapshot());
     } catch (err) {
       if (els.liveStreamStatus) els.liveStreamStatus.textContent = `Error: ${err.message}`;
     }
@@ -892,6 +1012,7 @@
       });
       if (res.state) {
         state.liveSnapshot = res.state;
+        state.renderedQrKey = '';
         renderActiveView();
       }
       els.settingsSuccess.textContent = 'Stream settings saved.';
@@ -919,10 +1040,16 @@
       els.gotoSafetyBtn.addEventListener('click', () => switchView('safety'));
     }
 
-    if (els.modeToggleBtn) {
-      els.modeToggleBtn.addEventListener('click', () => {
-        switchMode(currentMode() === 'sim' ? 'live' : 'sim');
-      });
+    if (els.gotoStreakBtn) {
+      els.gotoStreakBtn.addEventListener('click', () => switchView('streak-wall'));
+    }
+
+    if (els.modeLiveBtn) {
+      els.modeLiveBtn.addEventListener('click', () => switchMode('live'));
+    }
+
+    if (els.modeSimBtn) {
+      els.modeSimBtn.addEventListener('click', () => switchMode('sim'));
     }
 
     els.bgButtons.forEach((btn) => {
@@ -934,7 +1061,16 @@
         const route = (els.obsRouteSelect && els.obsRouteSelect.value) || '/overlay/alerts';
         const suffix = currentMode() === 'sim' ? '?mode=sim' : '';
         const fullUrl = `${window.location.origin}${route}${suffix}`;
-        copyText(fullUrl, els.copyObsLabel, 'Copy OBS URL', 'Copied!');
+        copyText(fullUrl, els.copyObsLabel, 'Copy OBS URL', 'Copied URL');
+      });
+    }
+
+    if (els.testTipBtn) {
+      els.testTipBtn.addEventListener('click', () => {
+        if (currentMode() !== 'sim') {
+          switchMode('sim');
+        }
+        runScenario('normal_tip', 'Normal Verified Tip');
       });
     }
 
@@ -946,17 +1082,23 @@
       });
     });
 
+    const handleCopyAddress = (labelEl) => {
+      const snap = currentSnapshot();
+      const addr = (snap && snap.activeAddress) || '';
+      if (!addr) return;
+      copyText(addr, labelEl, 'Copy Address', 'Copied');
+    };
+
     if (els.copyAddrBtn) {
-      els.copyAddrBtn.addEventListener('click', () => {
-        const snap = currentSnapshot();
-        const addr = (snap && snap.activeAddress) || '';
-        if (!addr) return;
-        copyText(addr, els.copyAddrLabel, 'Copy Address', 'Copied!');
-      });
+      els.copyAddrBtn.addEventListener('click', () => handleCopyAddress(els.copyAddrLabel));
     }
 
-    if (els.stagePanicBtn) {
-      els.stagePanicBtn.addEventListener('click', () => queueAction('panic_toggle'));
+    if (els.homeCopyAddrBtn) {
+      els.homeCopyAddrBtn.addEventListener('click', () => handleCopyAddress(els.homeCopyAddrLabel));
+    }
+
+    if (els.panicHideBtn) {
+      els.panicHideBtn.addEventListener('click', () => queueAction('panic_toggle'));
     }
 
     if (els.btnSkip) els.btnSkip.addEventListener('click', () => queueAction('skip'));
@@ -966,16 +1108,9 @@
     if (els.autostreamToggleBtn) {
       els.autostreamToggleBtn.addEventListener('click', () => {
         state.autoStream = !state.autoStream;
-        renderSourceBar(currentSnapshot());
+        renderModeAndStatus(currentSnapshot());
         syncAutoStreamTimer();
       });
-    }
-
-    if (els.quickTipBtn) {
-      els.quickTipBtn.addEventListener('click', () => runScenario('normal_tip', 'Normal Verified Tip'));
-    }
-    if (els.quickStreakBtn) {
-      els.quickStreakBtn.addEventListener('click', () => runScenario('gold_streak', '30-Day Gold Streak'));
     }
 
     if (els.firehoseToggleBtn) {
@@ -1015,51 +1150,63 @@
   }
 
   function connectStreams() {
-    state.liveEs = new EventSource('/api/overlay/stream?mode=live');
-    state.liveEs.addEventListener('snapshot', (ev) => {
+    if (state.activeEs && typeof state.activeEs.close === 'function') {
+      state.activeEs.close();
+      state.activeEs = null;
+    }
+
+    const mode = currentMode();
+    const es = new EventSource(`/api/overlay/stream?mode=${encodeURIComponent(mode)}`);
+    state.activeEs = es;
+
+    es.addEventListener('snapshot', (ev) => {
       try {
-        state.liveSnapshot = JSON.parse(ev.data);
-        if (currentMode() === 'live') renderActiveView();
-      } catch {}
-    });
-    state.liveEs.addEventListener('queue', (ev) => {
-      try {
-        const q = JSON.parse(ev.data);
-        if (state.liveSnapshot) state.liveSnapshot.queue = q;
-        if (currentMode() === 'live') renderQueue(q);
-      } catch {}
-    });
-    state.liveEs.addEventListener('horizon', (ev) => {
-      try {
-        const h = JSON.parse(ev.data);
-        if (state.liveSnapshot) state.liveSnapshot.horizon = h;
-        if (currentMode() === 'live') renderSourceBar(state.liveSnapshot);
-      } catch {}
-    });
-    state.liveEs.addEventListener('firehose', (ev) => {
-      try {
-        const fh = JSON.parse(ev.data);
-        renderFirehose(fh);
-        if (currentMode() === 'live') renderSourceBar(state.liveSnapshot);
+        const data = JSON.parse(ev.data);
+        if (mode === 'sim') state.simSnapshot = data;
+        else state.liveSnapshot = data;
+        if (currentMode() === mode) renderActiveView();
       } catch {}
     });
 
-    if (state.liveSnapshot && state.liveSnapshot.previewMode !== false) {
-      state.simEs = new EventSource('/api/overlay/stream?mode=sim');
-      state.simEs.addEventListener('snapshot', (ev) => {
-        try {
-          state.simSnapshot = JSON.parse(ev.data);
-          if (currentMode() === 'sim') renderActiveView();
-        } catch {}
-      });
-      state.simEs.addEventListener('queue', (ev) => {
-        try {
-          const q = JSON.parse(ev.data);
-          if (state.simSnapshot) state.simSnapshot.queue = q;
-          if (currentMode() === 'sim') renderQueue(q);
-        } catch {}
-      });
-    }
+    es.addEventListener('queue', (ev) => {
+      try {
+        const q = JSON.parse(ev.data);
+        const snap = mode === 'sim' ? state.simSnapshot : state.liveSnapshot;
+        if (snap) snap.queue = q;
+        if (currentMode() === mode) {
+          renderQueue(q);
+          relayToStageIframes('pw:queue', q);
+        }
+      } catch {}
+    });
+
+    es.addEventListener('panic', (ev) => {
+      try {
+        const p = JSON.parse(ev.data);
+        const snap = mode === 'sim' ? state.simSnapshot : state.liveSnapshot;
+        if (snap && snap.queue) snap.queue.panicHidden = Boolean(p.panicHidden);
+        if (currentMode() === mode) {
+          if (snap && snap.queue) renderQueue(snap.queue);
+          relayToStageIframes('pw:panic', p);
+        }
+      } catch {}
+    });
+
+    es.addEventListener('horizon', (ev) => {
+      try {
+        const h = JSON.parse(ev.data);
+        if (state.liveSnapshot) state.liveSnapshot.horizon = h;
+        if (currentMode() === 'live') renderModeAndStatus(state.liveSnapshot);
+      } catch {}
+    });
+
+    es.addEventListener('firehose', (ev) => {
+      try {
+        const fh = JSON.parse(ev.data);
+        renderFirehose(fh);
+        renderModeAndStatus(currentSnapshot());
+      } catch {}
+    });
   }
 
   async function init() {
