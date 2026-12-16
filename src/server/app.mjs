@@ -36,12 +36,47 @@ const PUBLIC_DIR = path.resolve(__dirname, '../../public');
 const MAX_BODY_BYTES = 64 * 1024;
 const SID_COOKIE_NAME = 'pw_preview_sid';
 const SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'";
+const APP_VERSION = JSON.parse(readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8')).version;
+const BENCH_RESULTS_PATH = path.join(ROOT_DIR, 'bench', 'results.json');
+
+/**
+ * Summarize bench/results.json for the Studio "Verified Benchmark" card.
+ * Values are copied verbatim (no rounding) so the UI keeps exact parity with the committed file.
+ */
+export function loadBenchSummary(filePath = BENCH_RESULTS_PATH) {
+  if (!existsSync(filePath)) return null;
+  const raw = JSON.parse(readFileSync(filePath, 'utf8'));
+  const partB = raw.partB_liveMainnetCensus || {};
+  const partC = raw.partC_simulated150EventHarness || {};
+  const partD = raw.partD_testSuite || {};
+  const obs = partC.observed || {};
+  const lat = partC.sseLatencyMs || {};
+  return {
+    source: 'bench/results.json',
+    releaseVersion: raw.releaseVersion || null,
+    completedAtUtc: raw.completedAtUtc,
+    sseLatencyMs: { samples: lat.samples, p50: lat.p50, p95: lat.p95, max: lat.max },
+    harnessEvents: partC.totalEvents,
+    falseBroadcastExposureCount: obs.falseBroadcastExposureCount,
+    actualStroops: obs.actualStroops,
+    exactBigIntLedgerMatch: obs.exactBigIntLedgerMatch,
+    census: {
+      sampleSize: partB.sampleSize,
+      startLedger: partB.startLedger,
+      endLedger: partB.endLedger,
+      dustPercent: partB.dustLe0001PiPercent,
+      phishingPercent: partB.phishingUrlMemoPercent,
+    },
+    tests: { pass: partD.pass, total: partD.tests, fail: partD.fail },
+  };
+}
 
 const STATIC_FILES = new Map([
   ['/', { file: 'index.html', type: 'text/html; charset=utf-8' }],
   ['/index.html', { file: 'index.html', type: 'text/html; charset=utf-8' }],
   ['/styles.css', { file: 'styles.css', type: 'text/css; charset=utf-8' }],
   ['/studio.js', { file: 'studio.js', type: 'application/javascript; charset=utf-8' }],
+  ['/live-canvas.js', { file: 'live-canvas.js', type: 'application/javascript; charset=utf-8' }],
   ['/favicon.svg', { file: 'favicon.svg', type: 'image/svg+xml; charset=utf-8' }],
   ['/favicon.ico', { file: 'favicon.svg', type: 'image/svg+xml; charset=utf-8' }],
   ['/overlay/alerts', { file: 'overlays/alerts.html', type: 'text/html; charset=utf-8' }],
@@ -624,7 +659,7 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
           {
             ok: true,
             service: 'patronwall',
-            version: '1.2.0',
+            version: APP_VERSION,
             previewMode: settings.previewMode,
             publicPreviewReadonly: Boolean(settings.publicPreviewReadonly),
             streamStatus: h.status,
@@ -679,6 +714,20 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
         res.writeHead(200, baseHeaders(extra));
         res.end(content);
         return;
+      }
+
+      // 2b. Verified benchmark summary (read-only, from the committed bench/results.json)
+      if (req.method === 'GET' && pathname === '/api/bench') {
+        let summary = null;
+        try {
+          summary = loadBenchSummary();
+        } catch {
+          summary = null;
+        }
+        if (!summary) {
+          return sendJson(res, 404, { ok: false, error: 'bench/results.json not bundled' }, cookieHeaders);
+        }
+        return sendJson(res, 200, { ok: true, bench: summary }, cookieHeaders);
       }
 
       // 3. Studio State API

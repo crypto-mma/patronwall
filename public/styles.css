@@ -1947,3 +1947,211 @@ a {
     text-align: center;
   }
 }
+
+/* v1.3.0 Live Canvas backdrop: animated local gameplay feed behind the real transparent OBS overlays */
+.seg-btn-live {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.seg-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--broadcast-red);
+  box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6);
+  animation: seg-live-pulse 1.6s ease-out infinite;
+}
+
+@keyframes seg-live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+  70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.stage-monitor.bg-live {
+  background-color: #07061a;
+}
+
+.stage-live-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 0;
+}
+
+.live-feed-chip {
+  position: absolute;
+  top: calc(15% + 8px);
+  right: calc(1.5% + 8px);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(7, 6, 26, 0.72);
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.live-feed-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--broadcast-red);
+}
+
+.obs-source-frame {
+  position: absolute;
+  left: 1.5%;
+  right: 1.5%;
+  top: 15%;
+  height: 70%;
+  z-index: 4;
+  border: 1.5px dashed rgba(76, 215, 246, 0.7);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.obs-source-tag {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(7, 6, 26, 0.74);
+  color: var(--primary);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+/* In Live Canvas mode Panic Hide mutes only the overlays: the game feed keeps running underneath. */
+.stage-monitor.bg-live .panic-veil {
+  inset: auto 50% 7% auto;
+  transform: translateX(50%);
+  width: max-content;
+  max-width: 90%;
+  flex-direction: row;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  background: rgba(12, 14, 18, 0.82);
+  backdrop-filter: none;
+}
+
+.stage-monitor.bg-live .panic-veil .icon-lg {
+  width: 16px;
+  height: 16px;
+}
+
+.stage-monitor.bg-live .panic-veil-title {
+  font-size: 12.5px;
+}
+
+.stage-monitor.bg-live .panic-veil-sub {
+  display: none;
+}
+
+.shield-drill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface-lowest);
+  border: 1px solid var(--outline-soft);
+}
+
+.shield-drill-label {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--on-surface-variant);
+}
+
+.shield-drill-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.shield-drill-result {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--tertiary);
+}
+
+.shield-drill-result.is-leak {
+  color: var(--broadcast-red);
+}
+
+/* Verified benchmark card (values read from bench/results.json via /api/bench) */
+.bench-card {
+  gap: 12px;
+}
+
+.bench-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 1080px) {
+  .bench-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .segmented {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bench-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .shield-drill-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
+  .shield-drill-actions .btn {
+    width: 100%;
+    padding: 7px 6px;
+    font-size: 11.5px;
+  }
+
+  .shield-drill-result {
+    margin-left: 0;
+  }
+
+  /* Small screens: the alert card fills the source frame, so keep only the dashed frame outline. */
+  .live-feed-chip,
+  .obs-source-tag {
+    display: none;
+  }
+
+  .obs-source-frame {
+    top: 22%;
+    height: 58%;
+  }
+}

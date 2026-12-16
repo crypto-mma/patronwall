@@ -10,7 +10,7 @@ make bench
 
 Output is written to [`bench/results.json`](results.json).
 
-## Three-Part Measurement Design
+## Four-Part Measurement Design
 
 1. **Part A (`LIVE_PI_MAINNET_HORIZON_SSE`)**
    - Opens a real `Accept: text/event-stream` connection to `https://api.mainnet.minepi.com/payments?cursor=...&join=transactions` with `Last-Event-ID`.
@@ -29,3 +29,7 @@ Output is written to [`bench/results.json`](results.json).
      - 10 XSS & phishing URL injection tips (`1.00 Pi`, memo masked to `[Message Filtered]`, `0` raw script/URL broadcast)
      - 15 reconnect cursor duplicate `(tx_hash, op_id)` replays (stopped by `UNIQUE(tx_hash, op_id)`, `0` duplicate credits/alerts)
    - Measures real end-to-end ingestion-to-SSE-overlay delivery `p50` and `p95` latency (target `p95 <= 150ms`) and verifies `0 / 150 (0%)` false broadcast exposure plus exact `BigInt` stroop reconciliation (`980,000,000 stroops` = `98.00 Pi`).
+4. **Part D (`NODE_TEST_RUNNER`)**
+   - Runs `node --test` over every committed `test/*.test.mjs` file and records the TAP totals (`tests`, `pass`, `fail`) so the published test count is measured, not typed by hand.
+
+Every part carries a provenance label in `bench/results.json` (`provenance`), plus `releaseVersion` and UTC `startedAtUtc` / `completedAtUtc` timestamps.

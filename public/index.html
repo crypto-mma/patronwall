@@ -80,6 +80,9 @@
               <button id="bg-btn-dark" type="button" class="seg-btn is-active" data-stage-bg="dark">Dark Stream</button>
               <button id="bg-btn-chroma" type="button" class="seg-btn" data-stage-bg="chroma">Chroma Green</button>
               <button id="bg-btn-grid" type="button" class="seg-btn" data-stage-bg="grid">Transparent Grid</button>
+              <button id="bg-btn-live" type="button" class="seg-btn seg-btn-live" data-stage-bg="live" title="Animated 16:9 gameplay feed behind the real transparent OBS overlays">
+                <span class="seg-live-dot" aria-hidden="true"></span>Live Canvas
+              </button>
             </div>
 
             <div class="toolbar-right">
@@ -117,6 +120,14 @@
 
           <!-- 16:9 Live Broadcast Stage Canvas (Real OBS Overlay Iframes + Live SSE) -->
           <div id="obs-monitor" class="stage-monitor">
+            <canvas id="live-canvas" class="stage-live-canvas" aria-label="Animated live gameplay feed (local Canvas 2D, zero external assets)" hidden></canvas>
+            <div id="live-feed-chip" class="live-feed-chip" hidden>
+              <span class="live-feed-dot" aria-hidden="true"></span>
+              <span>GAME FEED · Neon Orbit Run</span>
+            </div>
+            <div id="obs-source-frame" class="obs-source-frame" hidden>
+              <span class="obs-source-tag mono">OBS Browser Source · /overlay/alerts · 1280x720 · transparent</span>
+            </div>
             <iframe id="stage-iframe-goal" class="stage-iframe stage-iframe-goal" title="OBS Goal Bar Preview" src="/overlay/goal?embed=1&amp;mode=sim"></iframe>
             <iframe id="stage-iframe-alerts" class="stage-iframe stage-iframe-alerts" title="OBS Alerts Preview" src="/overlay/alerts?embed=1&amp;mode=sim"></iframe>
             <iframe id="stage-iframe-ticker" class="stage-iframe stage-iframe-ticker" title="OBS Supporter Ticker Preview" src="/overlay/ticker?embed=1&amp;mode=sim"></iframe>
@@ -130,6 +141,16 @@
               <div class="panic-veil-title">Broadcast Overlays Hidden</div>
               <div class="panic-veil-sub">All connected OBS Browser Sources are muted right now. Click Restore Overlays in the top header to resume.</div>
             </div>
+          </div>
+
+          <!-- Live Canvas Shield Drill (visible only while the Live Canvas backdrop is active) -->
+          <div id="shield-drill" class="shield-drill" hidden>
+            <span class="shield-drill-label">Shield drill over live stream</span>
+            <div class="shield-drill-actions">
+              <button id="drill-dust-btn" type="button" class="btn btn-sm btn-surface" data-drill-scenario="spam_wave">Dust 0.0003140 Pi x5</button>
+              <button id="drill-xss-btn" type="button" class="btn btn-sm btn-surface" data-drill-scenario="xss_phishing">XSS + Phishing Memo</button>
+            </div>
+            <span id="shield-drill-result" class="shield-drill-result tabular-nums" role="status" aria-live="polite">Overlay leaks: 0</span>
           </div>
         </div>
 
@@ -369,6 +390,35 @@
         </div>
       </div>
 
+      <article id="bench-card" class="studio-card panel-card bench-card">
+        <div class="panel-head">
+          <h2 class="panel-title">Verified Benchmark · bench/results.json</h2>
+          <span id="bench-measured-at" class="pill pill-neutral tabular-nums">Loading...</span>
+        </div>
+        <div class="bench-grid">
+          <div class="recessed-tile">
+            <span class="tile-label">SSE Alert Latency p50 / p95 / max</span>
+            <span id="bench-latency" class="tile-value tabular-nums">...</span>
+          </div>
+          <div class="recessed-tile">
+            <span class="tile-label">False Broadcast Exposures</span>
+            <span id="bench-exposure" class="tile-value is-emerald tabular-nums">...</span>
+          </div>
+          <div class="recessed-tile">
+            <span class="tile-label">Exact BigInt Ledger</span>
+            <span id="bench-stroops" class="tile-value tabular-nums">...</span>
+          </div>
+          <div class="recessed-tile">
+            <span class="tile-label">Mainnet Census Dust / Phishing</span>
+            <span id="bench-census" class="tile-value tabular-nums">...</span>
+          </div>
+          <div class="recessed-tile">
+            <span class="tile-label">Automated Tests</span>
+            <span id="bench-tests" class="tile-value is-emerald tabular-nums">...</span>
+          </div>
+        </div>
+      </article>
+
       <div class="two-col-grid">
         <article class="studio-card panel-card">
           <div class="panel-head">
@@ -513,7 +563,7 @@
   </main>
 
   <footer class="studio-footer">
-    <span>PatronWall v1.2.0 · OBS Broadcast Studio · Zero-Secret · 0% Platform Fee</span>
+    <span>PatronWall v1.3.0 · OBS Broadcast Studio · Zero-Secret · 0% Platform Fee</span>
     <span class="footer-meta">
       <a href="/privacy" class="footer-link">Privacy</a>
       <span>·</span>
@@ -581,6 +631,7 @@
     </div>
   </div>
 
+  <script src="/live-canvas.js"></script>
   <script src="/studio.js"></script>
 </body>
 </html>

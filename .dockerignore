@@ -3,7 +3,8 @@
 .env
 data/
 *.sqlite*
-bench/
+bench/*
+!bench/results.json
 test/
 node_modules/
 .DS_Store

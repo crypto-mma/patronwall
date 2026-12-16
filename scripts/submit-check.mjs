@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
+const PKG_VERSION = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 const EM_DASH = String.fromCharCode(0x2014);
 const HYPOTHESIS_TAG = '\u0028\uac00\uc124\u0029';
 
@@ -181,7 +182,8 @@ function check1SubmissionYaml() {
     ['app_name', 'PatronWall'],
     ['public_repo', 'https://github.com/crypto-mma/patronwall'],
     ['live_preview', 'https://patronwall-preview.onrender.com'],
-    ['ghcr_image', 'ghcr.io/crypto-mma/patronwall:v1.2.0'],
+    ['ghcr_image', `ghcr.io/crypto-mma/patronwall:v${PKG_VERSION}`],
+    ['version', PKG_VERSION],
   ];
 
   for (const [field, expected] of requiredExact) {
@@ -399,6 +401,7 @@ function check4ReadmeBenchParity() {
   const partA = bench.partA_liveMainnetSse || {};
   const partB = bench.partB_liveMainnetCensus || {};
   const partC = bench.partC_simulated150EventHarness || {};
+  const partD = bench.partD_testSuite || {};
   const obs = partC.observed || {};
   const lat = partC.sseLatencyMs || {};
 
@@ -424,6 +427,7 @@ function check4ReadmeBenchParity() {
     ['Part C p50', `${lat.p50}ms`],
     ['Part C p95', `${lat.p95}ms`],
     ['Part C max', `${lat.max}ms`],
+    ['Part D tests', `${partD.pass}/${partD.tests}`],
   ];
 
   for (const [label, token] of expectedTokens) {
@@ -434,6 +438,37 @@ function check4ReadmeBenchParity() {
 
   if (obs.falseBroadcastExposureCount !== 0 || partC.passed !== true || obs.exactBigIntLedgerMatch !== true) {
     errors.push('bench/results.json Part C did not pass zero-leakage / exact BigInt assertions');
+  }
+  if (partD.passed !== true || partD.fail !== 0 || partD.pass !== partD.tests) {
+    errors.push(`bench/results.json Part D test suite did not fully pass (${partD.pass}/${partD.tests})`);
+  }
+  if (bench.releaseVersion !== PKG_VERSION) {
+    errors.push(`bench/results.json releaseVersion ${bench.releaseVersion} != package.json ${PKG_VERSION}`);
+  }
+
+  // submission.yaml benchmark block must mirror bench/results.json exactly.
+  const yamlPath = path.join(ROOT, 'submission.yaml');
+  const sub = existsSync(yamlPath) ? parseSimpleYaml(readFileSync(yamlPath, 'utf8')) : {};
+  const sb = sub.benchmark || {};
+  const yamlPairs = [
+    ['sse_latency_samples', lat.samples],
+    ['sse_latency_p50_ms', lat.p50],
+    ['sse_latency_p95_ms', lat.p95],
+    ['sse_latency_max_ms', lat.max],
+    ['false_broadcast_exposures', obs.falseBroadcastExposureCount],
+    ['harness_events', partC.totalEvents],
+    ['exact_bigint_stroops', obs.expectedStroops],
+    ['census_sample_size', partB.sampleSize],
+    ['census_dust_percent', partB.dustLe0001PiPercent],
+    ['census_phishing_url_memo_percent', partB.phishingUrlMemoPercent],
+    ['tests_passed', partD.pass],
+    ['tests_total', partD.tests],
+    ['measured_at_utc', bench.completedAtUtc],
+  ];
+  for (const [key, expected] of yamlPairs) {
+    if (String(sb[key]) !== String(expected)) {
+      errors.push(`submission.yaml benchmark.${key}=${String(sb[key])} != bench/results.json ${String(expected)}`);
+    }
   }
 
   // Verify 0 occurrences of hypothesis tag across README.md and all tracked Markdown/YAML files
@@ -453,7 +488,7 @@ function check4ReadmeBenchParity() {
   return {
     ok: errors.length === 0,
     errors,
-    summary: `${expectedTokens.length}/${expectedTokens.length} bench/results.json metrics matched in README.md; ${hypothesisHits} hypothesis markers across ${docFiles.length} md/yaml files`,
+    summary: `${expectedTokens.length}/${expectedTokens.length} bench/results.json metrics matched in README.md, ${yamlPairs.length}/${yamlPairs.length} in submission.yaml; ${hypothesisHits} hypothesis markers across ${docFiles.length} md/yaml files`,
   };
 }
 

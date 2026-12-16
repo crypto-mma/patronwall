@@ -15,7 +15,8 @@
  * Writes results to bench/results.json.
  */
 import crypto from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { loadConfig } from '../src/config.mjs';
@@ -695,21 +696,75 @@ async function runPartCSimulatedHarness() {
   return result;
 }
 
+/**
+ * Part D: run the real automated suite (`node --test`) and record its TAP totals,
+ * so the published test count is measured rather than typed by hand.
+ */
+function runPartDTestSuite() {
+  const testDir = path.resolve(process.cwd(), 'test');
+  const files = readdirSync(testDir)
+    .filter((f) => f.endsWith('.test.mjs'))
+    .sort()
+    .map((f) => path.join('test', f));
+  const startedMs = Date.now();
+  let output = '';
+  let exitCode = 0;
+  try {
+    output = execFileSync(process.execPath, ['--test', ...files], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: 32 * 1024 * 1024,
+    });
+  } catch (err) {
+    output = String(err.stdout || '');
+    exitCode = typeof err.status === 'number' ? err.status : 1;
+  }
+  const readTotal = (label) => {
+    const m = output.match(new RegExp(`^# ${label} (\\d+)$`, 'm'));
+    return m ? Number(m[1]) : null;
+  };
+  const result = {
+    source: 'NODE_TEST_RUNNER',
+    command: 'node --test test/*.test.mjs',
+    measuredAtUtc: new Date().toISOString(),
+    testFiles: files.length,
+    tests: readTotal('tests'),
+    pass: readTotal('pass'),
+    fail: readTotal('fail'),
+    elapsedMs: Date.now() - startedMs,
+    exitCode,
+  };
+  result.passed = exitCode === 0 && result.fail === 0 && result.pass === result.tests;
+  console.log(`[Part D] node --test: ${result.pass}/${result.tests} pass, ${result.fail} fail across ${result.testFiles} files`);
+  return result;
+}
+
 async function main() {
   const startedAtUtc = new Date().toISOString();
+  const pkg = JSON.parse(readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8'));
   const partA = await runPartALiveSse();
   const partB = await runPartBMainnetCensus(CENSUS_TARGET);
   const partC = await runPartCSimulatedHarness();
+  const partD = runPartDTestSuite();
 
   const report = {
     tool: 'PatronWall Benchmark Harness',
-    version: '1.0.0',
+    version: '1.3.0',
+    releaseVersion: pkg.version,
     startedAtUtc,
     completedAtUtc: new Date().toISOString(),
     nodeVersion: process.version,
+    provenance: {
+      partA_liveMainnetSse: 'LIVE measurement against public Pi Mainnet Horizon SSE (no keys)',
+      partB_liveMainnetCensus: 'LIVE measurement against public Pi Mainnet Horizon REST (no keys)',
+      partC_simulated150EventHarness: 'SIMULATED deterministic events through a real local HTTP/SSE server and SQLite database',
+      partD_testSuite: 'Measured by running node --test on the committed test/ directory',
+    },
     partA_liveMainnetSse: partA,
     partB_liveMainnetCensus: partB,
     partC_simulated150EventHarness: partC,
+    partD_testSuite: partD,
   };
 
   mkdirSync(path.dirname(RESULTS_PATH), { recursive: true });
@@ -718,6 +773,10 @@ async function main() {
 
   if (partB.sampleSize < 1000) {
     console.error(`[Bench] FAILED: Part B census collected ${partB.sampleSize} payments (< 1000 required).`);
+    process.exit(1);
+  }
+  if (!partD.passed) {
+    console.error(`[Bench] FAILED: Part D test suite ${partD.pass}/${partD.tests} pass, ${partD.fail} fail.`);
     process.exit(1);
   }
   if (!partC.passed) {

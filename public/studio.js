@@ -1,5 +1,5 @@
 /**
- * PatronWall v1.2.0 Studio Client Controller (Stitch OBS Broadcast Control Room).
+ * PatronWall v1.3.0 Studio Client Controller (Stitch OBS Broadcast Control Room).
  * 100% textContent and safe DOM creation APIs (ZERO unsafe DOM sinks).
  */
 (function () {
@@ -40,6 +40,12 @@
     panicVeil: document.getElementById('panic-veil'),
 
     obsMonitor: document.getElementById('obs-monitor'),
+    liveCanvas: document.getElementById('live-canvas'),
+    liveFeedChip: document.getElementById('live-feed-chip'),
+    obsSourceFrame: document.getElementById('obs-source-frame'),
+    shieldDrill: document.getElementById('shield-drill'),
+    drillButtons: Array.from(document.querySelectorAll('[data-drill-scenario]')),
+    drillResult: document.getElementById('shield-drill-result'),
     bgButtons: Array.from(document.querySelectorAll('[data-stage-bg]')),
     obsRouteSelect: document.getElementById('obs-route-select'),
     copyObsBtn: document.getElementById('copy-obs-btn'),
@@ -96,6 +102,14 @@
     kpiDupes: document.getElementById('kpi-dupes'),
     shieldScopeTag: document.getElementById('shield-scope-tag'),
     quarantineFeed: document.getElementById('quarantine-feed'),
+
+    // Verified benchmark card (bench/results.json)
+    benchMeasuredAt: document.getElementById('bench-measured-at'),
+    benchLatency: document.getElementById('bench-latency'),
+    benchExposure: document.getElementById('bench-exposure'),
+    benchStroops: document.getElementById('bench-stroops'),
+    benchCensus: document.getElementById('bench-census'),
+    benchTests: document.getElementById('bench-tests'),
 
     // Streak Wall full tab
     wallSummaryPill: document.getElementById('wall-summary-pill'),
@@ -803,16 +817,92 @@
   }
 
   function setStageBg(mode) {
-    state.stageBg = mode;
+    const allowed = ['dark', 'chroma', 'grid', 'live'];
+    const next = allowed.includes(mode) ? mode : 'dark';
+    state.stageBg = next;
+    const isLive = next === 'live';
     if (els.obsMonitor) {
-      els.obsMonitor.classList.remove('bg-chroma', 'bg-grid');
-      if (mode === 'chroma') els.obsMonitor.classList.add('bg-chroma');
-      if (mode === 'grid') els.obsMonitor.classList.add('bg-grid');
+      els.obsMonitor.classList.remove('bg-chroma', 'bg-grid', 'bg-live');
+      if (next === 'chroma') els.obsMonitor.classList.add('bg-chroma');
+      if (next === 'grid') els.obsMonitor.classList.add('bg-grid');
+      if (isLive) els.obsMonitor.classList.add('bg-live');
+      els.obsMonitor.dataset.stageBg = next;
+    }
+
+    [els.liveCanvas, els.liveFeedChip, els.obsSourceFrame, els.shieldDrill].forEach((node) => {
+      if (node) node.hidden = !isLive;
+    });
+
+    const liveCanvasApi = window.PatronWallLiveCanvas;
+    if (liveCanvasApi && els.liveCanvas) {
+      if (isLive) liveCanvasApi.start(els.liveCanvas);
+      else liveCanvasApi.stop();
     }
 
     els.bgButtons.forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.stageBg === mode);
+      const active = btn.dataset.stageBg === next;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+  }
+
+  // Raw attacker payload fragments that must never reach an OBS overlay.
+  const LEAK_MARKERS = ['<script', 'pigcv', 'https://', 'airdrop'];
+
+  function countOverlayLeaks(snap) {
+    if (!snap) return 0;
+    const surfaces = [snap.queue, snap.ticker];
+    const text = JSON.stringify(surfaces).toLowerCase();
+    return LEAK_MARKERS.reduce((n, marker) => n + (text.includes(marker) ? 1 : 0), 0);
+  }
+
+  async function runShieldDrill(scenarioId) {
+    if (currentMode() !== 'sim') switchMode('sim');
+    if (els.drillResult) els.drillResult.textContent = 'Running drill...';
+    try {
+      const res = await apiPost('/api/sim/scenario', { scenarioId });
+      if (res.state) {
+        state.simSnapshot = res.state;
+        if (currentMode() === 'sim') renderActiveView();
+      }
+      const sum = res.summary || {};
+      const leaks = countOverlayLeaks(res.state);
+      let text;
+      if (scenarioId === 'spam_wave') {
+        text = `Dust blocked ${sum.quarantined || 0} · popups ${sum.popupsQueued || 0} · overlay leaks ${leaks}`;
+      } else {
+        text = `Memo masked ${sum.memoFiltered || 0} · raw script/URL leaks ${leaks}`;
+      }
+      if (els.drillResult) {
+        els.drillResult.textContent = text;
+        els.drillResult.classList.toggle('is-leak', leaks > 0);
+      }
+    } catch (err) {
+      if (els.drillResult) els.drillResult.textContent = `Drill failed: ${err.message}`;
+    }
+  }
+
+  function formatCount(n) {
+    return Number(n).toLocaleString('en-US');
+  }
+
+  async function loadBenchCard() {
+    if (!els.benchLatency) return;
+    try {
+      const res = await fetch('/api/bench', { credentials: 'same-origin' });
+      const data = await res.json();
+      if (!res.ok || !data || data.ok !== true) throw new Error('bench/results.json not bundled');
+      const b = data.bench;
+      els.benchLatency.textContent = `${b.sseLatencyMs.p50} / ${b.sseLatencyMs.p95} / ${b.sseLatencyMs.max} ms`;
+      els.benchExposure.textContent = `${b.falseBroadcastExposureCount} / ${b.harnessEvents}`;
+      els.benchStroops.textContent = `${formatCount(b.actualStroops)} stroops`;
+      els.benchCensus.textContent = `${b.census.dustPercent}% / ${b.census.phishingPercent}% (n=${formatCount(b.census.sampleSize)})`;
+      els.benchTests.textContent = `${b.tests.pass} / ${b.tests.total} pass`;
+      els.benchMeasuredAt.textContent = `MEASURED ${b.completedAtUtc.slice(0, 16).replace('T', ' ')} UTC`;
+    } catch (err) {
+      els.benchMeasuredAt.textContent = 'UNAVAILABLE';
+      els.benchLatency.textContent = err.message;
+    }
   }
 
   function syncAutoStreamTimer() {
@@ -1090,6 +1180,10 @@
       btn.addEventListener('click', () => setStageBg(btn.dataset.stageBg));
     });
 
+    els.drillButtons.forEach((btn) => {
+      btn.addEventListener('click', () => runShieldDrill(btn.dataset.drillScenario));
+    });
+
     if (els.copyObsBtn) {
       els.copyObsBtn.addEventListener('click', () => {
         const route = (els.obsRouteSelect && els.obsRouteSelect.value) || '/overlay/alerts';
@@ -1245,6 +1339,9 @@
 
   async function init() {
     bindEvents();
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('stage') === 'live') setStageBg('live');
+    loadBenchCard();
     const liveRes = await fetch('/api/state?mode=live', { credentials: 'same-origin' }).then((r) => r.json());
     state.liveSnapshot = liveRes;
 

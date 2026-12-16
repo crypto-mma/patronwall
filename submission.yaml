@@ -1,7 +1,7 @@
-# PatronWall v1.2.0 Pi Next Developer Console Submission Contract
+# PatronWall v1.3.0 Pi Next Developer Console Submission Contract
 solohost_app_id: jdaiaiaiai/patronwall
 app_name: PatronWall
-version: "1.2.0"
+version: "1.3.0"
 license: MIT
 solohost_slot: 3
 port: 18440
@@ -13,9 +13,25 @@ platform_fee_percent: 0
 public_repo: https://github.com/crypto-mma/patronwall
 live_preview: https://patronwall-preview.onrender.com
 healthcheck_url: https://patronwall-preview.onrender.com/healthz
-ghcr_image: ghcr.io/crypto-mma/patronwall:v1.2.0
+ghcr_image: ghcr.io/crypto-mma/patronwall:v1.3.0
 privacy_url: https://patronwall-preview.onrender.com/privacy
 terms_url: https://patronwall-preview.onrender.com/terms
+
+benchmark:
+  source: bench/results.json
+  measured_at_utc: "2026-12-16T07:22:08.001Z"
+  sse_latency_samples: 65
+  sse_latency_p50_ms: 1.088
+  sse_latency_p95_ms: 1.526
+  sse_latency_max_ms: 2.49
+  false_broadcast_exposures: 0
+  harness_events: 150
+  exact_bigint_stroops: "980000000"
+  census_sample_size: 1000
+  census_dust_percent: 1.02
+  census_phishing_url_memo_percent: 0
+  tests_passed: 48
+  tests_total: 48
 
 demo_video:
   max_duration_seconds: 180
@@ -24,6 +40,14 @@ demo_video:
   fps: 30
   status: "uploaded_unlisted"
   url: https://youtu.be/x7_T8VE4hJE
+
+demo_video_v130_draft:
+  file: patronwall-v130-toprank-silent-1080p.mp4
+  subtitles_file: patronwall-v130-toprank-silent-1080p.en.srt
+  resolution: "1920x1080"
+  fps: 30
+  audio: none
+  status: "local_draft_not_uploaded"
 
 visual_assets:
   logo: logo-1024x1024.png
@@ -35,13 +59,6 @@ visual_assets:
     - shot-2-safety-1440.png
     - shot-3-streaks-1440.png
     - shot-4-mobile-390.png
-
-ultra_assets:
-  edition: "v1.1.0-flow-ultra-hybrid"
-  composition: "8s studio hook + real v1.1.0 UI recording"
-  thumbnail: "2K studio plate cropped to 1280x720"
-  resolution: "1920x1080"
-  fps: 30
-  duration_seconds: 156.8
-  zero_watermark: true
-  zero_ai_text: true
+  v130_stills:
+    - still-1-obs-transparent-overlay.png
+    - still-2-control-room-shield.png

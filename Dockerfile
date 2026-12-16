@@ -10,6 +10,7 @@ ENV DATA_DIR=/data
 COPY package.json LICENSE PRIVACY.md TERMS.md ./
 COPY src ./src
 COPY public ./public
+COPY bench/results.json ./bench/results.json
 
 RUN mkdir -p /data && chown -R node:node /app /data
 
