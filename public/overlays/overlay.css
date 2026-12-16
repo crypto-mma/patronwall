@@ -440,4 +440,9 @@ body.is-embed .ticker-stage {
   body.is-embed .ticker-res {
     display: none;
   }
+  /* Mobile stage: fade scrolling entries out at the right edge instead of cutting mid-digit. */
+  body.is-embed .ticker-viewport {
+    mask-image: linear-gradient(to right, #000 0%, #000 84%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 84%, transparent 100%);
+  }
 }

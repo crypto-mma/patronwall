@@ -236,6 +236,17 @@ a {
   animation: pulse-dot 2s ease-in-out infinite;
 }
 
+.on-air-chip.is-standby {
+  background: rgba(61, 73, 76, 0.42);
+  border-color: var(--outline-mid);
+  color: var(--on-surface-variant);
+}
+
+.on-air-chip.is-standby .on-air-dot {
+  background: var(--on-surface-variant);
+  animation: none;
+}
+
 .brand-studio-tag {
   font-family: var(--font-display);
   font-size: 14px;
@@ -364,6 +375,35 @@ a {
   background: var(--surface-container);
   border-color: var(--outline-mid);
   color: var(--on-surface);
+}
+
+.btn-on-air {
+  white-space: nowrap;
+}
+
+.btn-on-air-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--on-surface-variant);
+  flex-shrink: 0;
+}
+
+.btn-on-air.is-on-air {
+  background: rgba(164, 2, 23, 0.22);
+  border-color: rgba(239, 68, 68, 0.55);
+  color: #ffe4e2;
+  font-weight: 600;
+}
+
+.btn-on-air.is-on-air:hover:not(:disabled) {
+  background: rgba(164, 2, 23, 0.34);
+}
+
+.btn-on-air.is-on-air .btn-on-air-dot {
+  background: var(--broadcast-red);
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.22);
+  animation: pulse-dot 2s ease-in-out infinite;
 }
 
 .btn-primary {
@@ -925,6 +965,8 @@ a {
 .shield-mini-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
   gap: 10px;
   flex: 1;
 }
@@ -947,6 +989,10 @@ a {
   font-weight: 600;
   letter-spacing: 0.03em;
   color: var(--on-surface-variant);
+}
+
+.recessed-tile .tile-value {
+  margin-top: auto;
 }
 
 .tile-value {
@@ -1634,7 +1680,8 @@ a {
 /* ==========================================================================
    Responsive Breakpoints (1280px, 1080px, 768px, 390px Mobile)
    ========================================================================== */
-@media (max-width: 1260px) {
+/* The status pill drops out before it can push the header buttons past the viewport edge. */
+@media (max-width: 1400px) {
   .status-pill {
     display: none;
   }
@@ -1708,8 +1755,8 @@ a {
   }
 
   .brand {
-    padding: 9px 4px 9px 10px;
-    gap: 7px;
+    padding: 9px 2px 9px 10px;
+    gap: 6px;
   }
 
   .brand-mark {
@@ -1746,8 +1793,8 @@ a {
   }
 
   .topbar-actions {
-    padding: 9px 10px 9px 4px;
-    gap: 5px;
+    padding: 9px 10px 9px 2px;
+    gap: 4px;
   }
 
   .topbar-actions .btn {
@@ -1759,6 +1806,26 @@ a {
   .topbar-actions .icon-sm {
     width: 13px;
     height: 13px;
+  }
+
+  /* Keep brand + both header buttons on one row at 390px: the ON AIR chip already carries the live dot. */
+  .topbar-actions .btn-on-air .btn-on-air-dot {
+    display: none;
+  }
+
+  .topbar-actions .btn-on-air,
+  .topbar-actions .btn-panic {
+    padding: 5px 6px;
+    font-size: 11px;
+  }
+
+  .on-air-chip.is-standby {
+    letter-spacing: 0.03em;
+  }
+
+  /* Standby swaps in the longer "Restore Overlays" label; drop its icon so the row still fits. */
+  .topbar-actions .btn-panic.is-active .icon-sm {
+    display: none;
   }
 
   .topnav {

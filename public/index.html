@@ -20,9 +20,9 @@
           </div>
           <div class="brand-title-wrap">
             <span class="brand-title">PatronWall</span>
-            <span class="on-air-chip">
+            <span id="on-air-chip" class="on-air-chip" data-on-air="true" role="status" aria-live="polite">
               <span class="on-air-dot" aria-hidden="true"></span>
-              <span>ON AIR</span>
+              <span id="on-air-label">ON AIR</span>
             </span>
             <span class="brand-studio-tag">· OBS Studio</span>
           </div>
@@ -36,14 +36,15 @@
           <button id="nav-qr-export" type="button" class="nav-tab" role="tab" aria-selected="false" data-view="qr-export">QR Export</button>
         </nav>
 
-        <!-- Right: Status Pill, Go On Air & Single Panic Hide -->
+        <!-- Right: Status Pill, On Air State Button & Single Panic Hide -->
         <div class="topbar-actions">
           <div id="horizon-status-pill" class="status-pill" title="Read-only Pi Mainnet Horizon SSE with Zero-Secret policy">
             <span id="header-status-dot" class="status-dot" aria-hidden="true"></span>
             <span id="header-status-label">HORIZON MAINNET · ZERO-SECRET</span>
           </div>
-          <button id="open-settings-btn" type="button" class="btn btn-surface">
-            <span>Go On Air</span>
+          <button id="open-settings-btn" type="button" class="btn btn-surface btn-on-air is-on-air" data-on-air="true" aria-pressed="true" title="Live: open Stream Settings">
+            <span class="btn-on-air-dot" aria-hidden="true"></span>
+            <span id="on-air-btn-label">On Air Active</span>
           </button>
           <button id="panic-hide-btn" type="button" class="btn btn-panic" aria-pressed="false">
             <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -234,7 +235,7 @@
 
           <div class="shield-mini-grid">
             <div class="recessed-tile">
-              <span class="tile-label">Dust &lt;=0.001 Pi Blocked</span>
+              <span class="tile-label">Dust ≤0.001 Pi Blocked</span>
               <span id="home-kpi-dust" class="tile-value tabular-nums">2</span>
             </div>
             <div class="recessed-tile">
@@ -347,7 +348,7 @@
 
       <div class="kpi-grid-4">
         <div class="studio-card kpi-card">
-          <span class="kpi-label">Dust &lt;= 0.001 Pi Blocked</span>
+          <span class="kpi-label">Dust ≤ 0.001 Pi Blocked</span>
           <span id="kpi-dust" class="kpi-value tabular-nums">2</span>
           <span class="kpi-hint">Quarantined with zero goal or overlay impact</span>
         </div>
@@ -512,7 +513,7 @@
   </main>
 
   <footer class="studio-footer">
-    <span>PatronWall v1.1.0 · OBS Broadcast Studio · Zero-Secret · 0% Platform Fee</span>
+    <span>PatronWall v1.2.0 · OBS Broadcast Studio · Zero-Secret · 0% Platform Fee</span>
     <span class="footer-meta">
       <a href="/privacy" class="footer-link">Privacy</a>
       <span>·</span>
@@ -520,11 +521,11 @@
     </span>
   </footer>
 
-  <!-- Go On Air / Stream Settings Modal -->
+  <!-- Stream Settings Modal -->
   <div id="settings-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
     <div class="modal-panel">
       <div class="panel-head">
-        <h2 id="settings-modal-title" class="panel-title">Go On Air · Stream Settings</h2>
+        <h2 id="settings-modal-title" class="panel-title">Stream Settings</h2>
         <button id="close-settings-btn" type="button" class="btn btn-sm btn-surface">Close</button>
       </div>
 

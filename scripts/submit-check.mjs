@@ -181,7 +181,7 @@ function check1SubmissionYaml() {
     ['app_name', 'PatronWall'],
     ['public_repo', 'https://github.com/crypto-mma/patronwall'],
     ['live_preview', 'https://patronwall-preview.onrender.com'],
-    ['ghcr_image', 'ghcr.io/crypto-mma/patronwall:v1.1.0'],
+    ['ghcr_image', 'ghcr.io/crypto-mma/patronwall:v1.2.0'],
   ];
 
   for (const [field, expected] of requiredExact) {

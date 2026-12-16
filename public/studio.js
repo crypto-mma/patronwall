@@ -1,5 +1,5 @@
 /**
- * PatronWall v1.1.0 Studio Client Controller (Stitch OBS Broadcast Control Room).
+ * PatronWall v1.2.0 Studio Client Controller (Stitch OBS Broadcast Control Room).
  * 100% textContent and safe DOM creation APIs (ZERO unsafe DOM sinks).
  */
 (function () {
@@ -113,6 +113,9 @@
 
     // Stream Settings modal
     openSettingsBtn: document.getElementById('open-settings-btn'),
+    onAirBtnLabel: document.getElementById('on-air-btn-label'),
+    onAirChip: document.getElementById('on-air-chip'),
+    onAirLabel: document.getElementById('on-air-label'),
     closeSettingsBtn: document.getElementById('close-settings-btn'),
     cancelSettingsBtn: document.getElementById('cancel-settings-btn'),
     settingsModal: document.getElementById('settings-modal'),
@@ -339,6 +342,37 @@
     if (els.panicHideLabel) {
       els.panicHideLabel.textContent = hidden ? 'Restore Overlays' : 'Panic Hide';
     }
+    renderOnAirState(!hidden);
+  }
+
+  // Header badge and header button always share one on-air state:
+  // overlays visible = ON AIR + "On Air Active"; Panic Hide engaged = STANDBY + "Go On Air".
+  function renderOnAirState(onAir) {
+    const flag = onAir ? 'true' : 'false';
+    if (els.onAirChip) {
+      els.onAirChip.dataset.onAir = flag;
+      els.onAirChip.classList.toggle('is-standby', !onAir);
+    }
+    if (els.onAirLabel) {
+      els.onAirLabel.textContent = onAir ? 'ON AIR' : 'STANDBY';
+    }
+    if (els.openSettingsBtn) {
+      els.openSettingsBtn.dataset.onAir = flag;
+      els.openSettingsBtn.classList.toggle('is-on-air', onAir);
+      els.openSettingsBtn.setAttribute('aria-pressed', flag);
+      els.openSettingsBtn.title = onAir ? 'Live: open Stream Settings' : 'Standby: restore overlays and go on air';
+    }
+    if (els.onAirBtnLabel) {
+      els.onAirBtnLabel.textContent = onAir ? 'On Air Active' : 'Go On Air';
+    }
+  }
+
+  function handleOnAirButton() {
+    if (els.openSettingsBtn && els.openSettingsBtn.dataset.onAir === 'false') {
+      queueAction('panic_off');
+      return;
+    }
+    openSettingsModal();
   }
 
   function renderFirehose(fh) {
@@ -543,7 +577,7 @@
       empty.textContent =
         snap.mode === 'sim'
           ? 'No supporters in this demo session yet. Trigger a verified tip in Control Room or Shield Telemetry.'
-          : 'No live Mainnet tips recorded yet. Configure your public G... key in Go On Air settings.';
+          : 'No live Mainnet tips recorded yet. Configure your public G... key in Stream Settings.';
       els.supporterList.appendChild(empty);
       return;
     }
@@ -653,7 +687,7 @@
     if (els.homeReceiveAddress) {
       els.homeReceiveAddress.textContent = activeAddr
         ? shortenKeyForCard(activeAddr)
-        : 'Set G... key in Go On Air';
+        : 'Set G... key in Stream Settings';
       els.homeReceiveAddress.title = activeAddr || '';
     }
 
@@ -665,7 +699,7 @@
     }
     if (els.receiveAddressText) {
       els.receiveAddressText.textContent =
-        activeAddr || 'Configure your G... address in Go On Air settings';
+        activeAddr || 'Configure your G... address in Stream Settings';
     }
 
     hydrateInlineQrSvgs(mode, activeAddr);
@@ -1136,7 +1170,7 @@
       });
     }
 
-    if (els.openSettingsBtn) els.openSettingsBtn.addEventListener('click', openSettingsModal);
+    if (els.openSettingsBtn) els.openSettingsBtn.addEventListener('click', handleOnAirButton);
     if (els.closeSettingsBtn) els.closeSettingsBtn.addEventListener('click', closeSettingsModal);
     if (els.cancelSettingsBtn) els.cancelSettingsBtn.addEventListener('click', closeSettingsModal);
     if (els.settingsModal) {

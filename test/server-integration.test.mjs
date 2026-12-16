@@ -782,13 +782,13 @@ test('P1-4 & P1-5: enforces strict CSP headers across SoloHost and public previe
   }
 });
 
-test('v1.1.0: live-on-load bootstrap, auto-stream tips, single Panic Hide, Safety tab, and clean first screen', async () => {
+test('v1.2.0: live-on-load bootstrap, auto-stream tips, single Panic Hide, Safety tab, and clean first screen', async () => {
   const srv = await startTestServer({ GOAL_TARGET_PI: '500' });
   try {
-    // 1. /healthz reports v1.1.0
+    // 1. /healthz reports v1.2.0
     const health = await fetch(`${srv.baseUrl}/healthz`).then((r) => r.json());
     assert.equal(health.ok, true);
-    assert.equal(health.version, '1.1.0');
+    assert.equal(health.version, '1.2.0');
 
     // 2. Bootstrap seeds isolated session with 75.00 / 500.00 Pi, active +12.50 Pi popup, 4 supporters, 2 dust blocks
     const bootRes = await fetch(`${srv.baseUrl}/api/sim/bootstrap`, {
@@ -844,6 +844,12 @@ test('v1.1.0: live-on-load bootstrap, auto-stream tips, single Panic Hide, Safet
     assert.ok(html.includes('id="view-safety"'));
     assert.ok(html.includes('ON AIR'), 'Header must preserve PatronWall red ON AIR identity');
     assert.ok(!html.includes('ON AIR STANDBY'));
+    // v1.2.0: header badge and header button ship in the same live state; footer and dust label polish
+    assert.ok(html.includes('<span id="on-air-label">ON AIR</span>'));
+    assert.ok(html.includes('<span id="on-air-btn-label">On Air Active</span>'));
+    assert.ok(html.includes('Dust ≤0.001 Pi Blocked'));
+    assert.ok(!html.includes('&lt;=0.001'));
+    assert.ok(html.includes('PatronWall v1.2.0'));
     assert.ok(!html.includes('M12 22s8-4 8-10V5'), 'LockGuard shield SVG path must not appear');
     assert.ok(!html.includes(['cdn', 'tailwindcss', 'com'].join('.')), 'Zero external Tailwind CDN');
     assert.ok(!html.includes(['fonts', 'googleapis', 'com'].join('.')), 'Zero external Google Fonts CDN');

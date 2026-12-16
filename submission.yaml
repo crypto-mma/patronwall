@@ -1,7 +1,7 @@
-# PatronWall v1.1.0 Pi Next Developer Console Submission Contract
+# PatronWall v1.2.0 Pi Next Developer Console Submission Contract
 solohost_app_id: jdaiaiaiai/patronwall
 app_name: PatronWall
-version: "1.1.0"
+version: "1.2.0"
 license: MIT
 solohost_slot: 3
 port: 18440
@@ -13,7 +13,7 @@ platform_fee_percent: 0
 public_repo: https://github.com/crypto-mma/patronwall
 live_preview: https://patronwall-preview.onrender.com
 healthcheck_url: https://patronwall-preview.onrender.com/healthz
-ghcr_image: ghcr.io/crypto-mma/patronwall:v1.1.0
+ghcr_image: ghcr.io/crypto-mma/patronwall:v1.2.0
 privacy_url: https://patronwall-preview.onrender.com/privacy
 terms_url: https://patronwall-preview.onrender.com/terms
 
