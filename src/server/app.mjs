@@ -12,8 +12,16 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { parseBannedWords, serializeRuntimeSettings } from '../config.mjs';
-import { shortenAddress, validatePublicKey } from '../crypto/strkey.mjs';
+import {
+  CREATOR_BIO_MAX,
+  CREATOR_NAME_MAX,
+  cleanProfileText,
+  normalizeCreatorHandle,
+  parseBannedWords,
+  parsePresetAmounts,
+  serializeRuntimeSettings,
+} from '../config.mjs';
+import { deriveTestPublicKey, shortenAddress, validatePublicKey } from '../crypto/strkey.mjs';
 import { detectSecretMaterial } from '../crypto/zero-secret.mjs';
 import {
   buildBootstrapEvents,
@@ -22,6 +30,13 @@ import {
   SCENARIO_CATALOG,
   SIM_CREATOR_ADDRESS,
 } from '../domain/scenarios.mjs';
+import { PI_MEMO_MAX_BYTES, validateTipMemo } from '../domain/memo.mjs';
+import {
+  checkingReceipt,
+  notShownReceipt,
+  receiptFromHorizonVerdict,
+  receiptFromRows,
+} from '../domain/receipt.mjs';
 import { evaluatePaymentShield } from '../domain/shield.mjs';
 import { buildSupporterWall } from '../domain/streaks.mjs';
 import { computeGoalProgress, formatStroopsDisplay, formatStroopsExact, parsePiToStroops } from '../domain/stroops.mjs';
@@ -71,9 +86,17 @@ export function loadBenchSummary(filePath = BENCH_RESULTS_PATH) {
   };
 }
 
+// `/` is the public supporter tip page; the creator dashboard lives at `/dashboard`.
 const STATIC_FILES = new Map([
-  ['/', { file: 'index.html', type: 'text/html; charset=utf-8' }],
-  ['/index.html', { file: 'index.html', type: 'text/html; charset=utf-8' }],
+  ['/', { file: 'tip.html', type: 'text/html; charset=utf-8' }],
+  ['/index.html', { file: 'tip.html', type: 'text/html; charset=utf-8' }],
+  ['/tip', { file: 'tip.html', type: 'text/html; charset=utf-8' }],
+  ['/dashboard', { file: 'dashboard.html', type: 'text/html; charset=utf-8' }],
+  ['/base.css', { file: 'base.css', type: 'text/css; charset=utf-8' }],
+  ['/tip.css', { file: 'tip.css', type: 'text/css; charset=utf-8' }],
+  ['/tip.js', { file: 'tip.js', type: 'application/javascript; charset=utf-8' }],
+  ['/pi-memo.js', { file: 'pi-memo.js', type: 'application/javascript; charset=utf-8' }],
+  ['/fonts/public-sans-latin-wght.woff2', { file: 'fonts/public-sans-latin-wght.woff2', type: 'font/woff2' }],
   ['/styles.css', { file: 'styles.css', type: 'text/css; charset=utf-8' }],
   ['/studio.js', { file: 'studio.js', type: 'application/javascript; charset=utf-8' }],
   ['/live-canvas.js', { file: 'live-canvas.js', type: 'application/javascript; charset=utf-8' }],
@@ -209,25 +232,26 @@ function renderLegalHtmlPage(title, markdownText) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(title)} | PatronWall</title>
   <style>
-    :root { --bg: #09090B; --surface: #111114; --border: #27272A; --accent: #EF4444; --text: #FAFAFA; --muted: #A1A1AA; }
+    :root { --canvas: #F2F3F6; --surface: #FFFFFF; --hairline: #E6E8EC; --primary: #5B35D5; --text: #11131A; --text-2: #5E6472; }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.65; padding: 32px 16px; }
+    body { margin: 0; background: var(--canvas); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; line-height: 1.65; padding: 32px 16px; }
     .wrap { max-width: 820px; margin: 0 auto; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 28px; }
+    .card { background: var(--surface); border-radius: 20px; padding: 28px; box-shadow: 0 2px 8px rgba(17, 19, 26, 0.06); }
     h1 { margin: 0 0 12px; font-size: 26px; }
     h2 { margin: 24px 0 8px; font-size: 17px; color: var(--text); }
-    p, li { color: #D4D4D8; font-size: 14px; }
+    p, li { color: var(--text-2); font-size: 15px; }
     ul { padding-left: 20px; }
-    code { background: #18181B; border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--text); }
-    .nav { display: flex; gap: 16px; margin-bottom: 16px; font-size: 13px; }
-    a { color: #FAFAFA; text-decoration: none; border-bottom: 1px solid #3F3F46; padding-bottom: 1px; }
-    a:hover { border-bottom-color: var(--accent); color: #FCA5A5; }
+    code { background: var(--canvas); border: 1px solid var(--hairline); border-radius: 4px; padding: 1px 5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: var(--text); }
+    .nav { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 16px; font-size: 15px; }
+    a { color: var(--primary); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
+    a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <nav class="nav">
-      <a href="/">Back to PatronWall Studio</a>
+      <a href="/">Back to the tip page</a>
+      <a href="/dashboard">Creator dashboard</a>
       <a href="/privacy">Privacy Policy</a>
       <a href="/terms">Terms of Service</a>
     </nav>
@@ -261,7 +285,30 @@ function sendJson(res, statusCode, payload, extraHeaders = {}) {
   res.end(body);
 }
 
-export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartStream = true }) {
+const TX_HASH_RE = /^[a-f0-9]{64}$/;
+const MAX_TIP_STROOPS = 1_000_000n * 10_000_000n;
+const MAX_PENDING_PREVIEW_TIPS = 5;
+const HORIZON_LOOKUP_TTL_MS = { checking: 5_000, settled: 60_000 };
+
+/**
+ * Validate a supporter's tip amount and memo (shared by the pay sheet and the preview simulator).
+ */
+function parseTipRequest(body) {
+  const memoCheck = validateTipMemo(body?.memo);
+  if (!memoCheck.ok) return { ok: false, status: 400, code: memoCheck.code, error: memoCheck.error };
+  let amountStroops;
+  try {
+    amountStroops = parsePiToStroops(String(body?.amountPi ?? '').trim());
+  } catch {
+    return { ok: false, status: 400, code: 'INVALID_AMOUNT', error: 'Enter a Pi amount with up to 7 decimals.' };
+  }
+  if (amountStroops <= 0n || amountStroops > MAX_TIP_STROOPS) {
+    return { ok: false, status: 400, code: 'INVALID_AMOUNT', error: 'Tip amount must be above 0 and at most 1,000,000 Pi.' };
+  }
+  return { ok: true, amountStroops, memo: memoCheck.memo, memoBytes: memoCheck.bytes };
+}
+
+export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartStream = true, previewSettleMs = 2500 }) {
   const startedAtMs = Date.now();
   const settings = { ...config };
 
@@ -270,6 +317,10 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
   const currentEnvSnapshot = {
     CREATOR_ADDRESS: config.creatorAddress || '',
     CAMPAIGN_TITLE: config.campaignTitle,
+    CREATOR_NAME: config.creatorName || '',
+    CREATOR_HANDLE: config.creatorHandle || '',
+    CREATOR_BIO: config.creatorBio || '',
+    PRESET_AMOUNTS_PI: (config.presetAmountsStroops || []).map((v) => formatStroopsExact(v)).join(','),
     GOAL_TARGET_PI: formatStroopsExact(config.goalTargetStroops),
     DUST_QUARANTINE_PI: formatStroopsExact(config.dustQuarantineStroops),
     MIN_ALERT_PI: formatStroopsExact(config.minAlertStroops),
@@ -309,6 +360,28 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
     db.setSetting('CAMPAIGN_TITLE', settings.campaignTitle);
   } else if (persisted.CAMPAIGN_TITLE && !detectSecretMaterial(persisted.CAMPAIGN_TITLE).detected) {
     settings.campaignTitle = persisted.CAMPAIGN_TITLE;
+  }
+
+  const PROFILE_TEXT_KEYS = [
+    ['CREATOR_NAME', 'creatorName', (v) => cleanProfileText(v, CREATOR_NAME_MAX)],
+    ['CREATOR_HANDLE', 'creatorHandle', (v) => normalizeCreatorHandle(v) || ''],
+    ['CREATOR_BIO', 'creatorBio', (v) => cleanProfileText(v, CREATOR_BIO_MAX)],
+  ];
+  for (const [envKey, field, clean] of PROFILE_TEXT_KEYS) {
+    if (envChangedFor(envKey)) {
+      settings[field] = config[field] || '';
+      db.setSetting(envKey, settings[field]);
+    } else if (persisted[envKey] !== undefined) {
+      settings[field] = clean(persisted[envKey]);
+    }
+  }
+
+  if (envChangedFor('PRESET_AMOUNTS_PI')) {
+    settings.presetAmountsStroops = config.presetAmountsStroops;
+    db.setSetting('PRESET_AMOUNTS_PI', currentEnvSnapshot.PRESET_AMOUNTS_PI);
+  } else if (persisted.PRESET_AMOUNTS_PI) {
+    const presets = parsePresetAmounts(persisted.PRESET_AMOUNTS_PI);
+    if (presets) settings.presetAmountsStroops = presets;
   }
 
   if (envChangedFor('GOAL_TARGET_PI')) {
@@ -381,6 +454,33 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
   // Ensure live queue always exists
   getOrCreateQueue('live');
 
+  // Each preview visitor tips from their own derived test key so their tips stay in their sandbox.
+  function previewVisitorAddress(sid) {
+    return deriveTestPublicKey(`preview-visitor:${sid}`);
+  }
+
+  function simHandle(address, sid) {
+    if (address === previewVisitorAddress(sid)) return '@you';
+    return lookupSimHandle(address);
+  }
+
+  function initialsFor(name) {
+    const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+    const letters = words.slice(0, 2).map((w) => Array.from(w)[0].toUpperCase());
+    return letters.join('') || 'PW';
+  }
+
+  function buildCreatorProfile() {
+    const name = settings.creatorName || settings.campaignTitle;
+    return {
+      name,
+      handle: settings.creatorHandle || '',
+      bio: settings.creatorBio || 'Voluntary Pi tips go straight to this creator\'s own wallet.',
+      initials: initialsFor(name),
+      presetAmountsPi: (settings.presetAmountsStroops || []).map((v) => formatStroopsDisplay(v)),
+    };
+  }
+
   function sendSseEvent(res, eventName, payload) {
     try {
       res.write(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`);
@@ -416,7 +516,7 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
       ...wallRaw,
       supporters: wallRaw.supporters.map((s) => ({
         ...s,
-        senderHandle: normalizedMode === 'sim' ? lookupSimHandle(s.address) : '',
+        senderHandle: normalizedMode === 'sim' ? simHandle(s.address, sid) : '',
       })),
     };
     const goal = computeGoalProgress(BigInt(wall.totalRolling30dStroops), settings.goalTargetStroops);
@@ -428,7 +528,7 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
       ledger: row.ledger,
       from: row.from_account,
       shortFrom: shortenAddress(row.from_account),
-      senderHandle: normalizedMode === 'sim' ? lookupSimHandle(row.from_account) : '',
+      senderHandle: normalizedMode === 'sim' ? simHandle(row.from_account, sid) : '',
       amountStroops: row.amount_stroops,
       amountPi: formatStroopsDisplay(BigInt(row.amount_stroops)),
       displayMemo: row.display_memo,
@@ -444,7 +544,7 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
     const tickerItems = verifiedEvents.slice(0, 12).map((ev) => ({
       txHash: ev.tx_hash,
       shortFrom: shortenAddress(ev.from_account),
-      senderHandle: normalizedMode === 'sim' ? lookupSimHandle(ev.from_account) : '',
+      senderHandle: normalizedMode === 'sim' ? simHandle(ev.from_account, sid) : '',
       amountPi: formatStroopsDisplay(BigInt(ev.amount_stroops)),
       displayMemo: ev.display_memo,
       createdAt: ev.created_at,
@@ -459,6 +559,8 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
       shortActiveAddress: activeAddress ? shortenAddress(activeAddress) : '',
       settings: serializeRuntimeSettings(settings),
       campaignTitle: settings.campaignTitle,
+      creator: buildCreatorProfile(),
+      memoMaxBytes: PI_MEMO_MAX_BYTES,
       goal,
       wall,
       shield,
@@ -538,7 +640,7 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
           opId: meta.opId,
           from: record.from,
           shortFrom: shortenAddress(record.from),
-          senderHandle: mode === 'sim' ? lookupSimHandle(record.from) : '',
+          senderHandle: mode === 'sim' ? simHandle(record.from, sid) : '',
           amountStroops: verdict.amountStroops.toString(),
           amountPi: formatStroopsDisplay(verdict.amountStroops),
           displayMemo: verdict.displayMemo,
@@ -564,6 +666,66 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
       broadcastLatencyMs,
       verdict,
     };
+  }
+
+  // Preview tips waiting to settle, per visitor session: sid -> Map(txHash -> { amountPi, memo, settleAtMs })
+  const pendingPreviewTips = new Map();
+  const previewTimers = new Set();
+  // Short-lived Horizon receipt cache so repeated status polls do not hammer public Horizon.
+  const horizonReceiptCache = new Map();
+
+  async function lookupHorizonReceipt(hash) {
+    const cacheKey = `${settings.creatorAddress}:${hash}`;
+    const cached = horizonReceiptCache.get(cacheKey);
+    if (cached && cached.expiresAtMs > Date.now()) return cached.receipt;
+
+    let receipt;
+    if (!settings.creatorAddress) {
+      receipt = notShownReceipt(hash, 'CREATOR_NOT_CONFIGURED');
+    } else {
+      try {
+        const lookupUrl = `${settings.horizonUrl}/transactions/${hash}/payments?limit=50&join=transactions`;
+        const resH = await fetchImpl(lookupUrl, {
+          headers: { Accept: 'application/json' },
+          signal: AbortSignal.timeout(8_000),
+        });
+        if (resH.status === 404) {
+          receipt = checkingReceipt(hash, { reason: 'NOT_FOUND_YET' });
+        } else if (!resH.ok) {
+          receipt = checkingReceipt(hash, { reason: 'HORIZON_UNAVAILABLE' });
+        } else {
+          const json = await resH.json();
+          const records = json?._embedded?.records || [];
+          if (records.length > 0 && records[0].transaction_successful === false) {
+            receipt = notShownReceipt(hash, 'FAILED_TX');
+          } else {
+            let match = null;
+            for (const record of records) {
+              const verdict = evaluatePaymentShield(record, {
+                creatorAddress: settings.creatorAddress,
+                dustQuarantineStroops: settings.dustQuarantineStroops,
+                minAlertStroops: settings.minAlertStroops,
+                bannedWords: settings.bannedWords,
+                isBackfill: false,
+              });
+              if (verdict.accepted && (!match || verdict.amountStroops > match.verdict.amountStroops)) {
+                match = { record, verdict };
+              }
+            }
+            receipt = match
+              ? receiptFromHorizonVerdict(hash, match.record, match.verdict)
+              : notShownReceipt(hash, 'NO_PAYMENT_TO_CREATOR');
+          }
+        }
+      } catch {
+        receipt = checkingReceipt(hash, { reason: 'HORIZON_UNAVAILABLE' });
+      }
+    }
+
+    const ttl = receipt.state === 'checking' ? HORIZON_LOOKUP_TTL_MS.checking : HORIZON_LOOKUP_TTL_MS.settled;
+    if (horizonReceiptCache.size > 500) horizonReceiptCache.clear();
+    horizonReceiptCache.set(cacheKey, { receipt, expiresAtMs: Date.now() + ttl });
+    return receipt;
   }
 
   // Horizon Creator Stream (live account)
@@ -907,6 +1069,43 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
           if (title) nextTitle = title;
         }
 
+        let nextCreatorName = undefined;
+        if (body.creatorName !== undefined) {
+          nextCreatorName = cleanProfileText(body.creatorName, CREATOR_NAME_MAX);
+        }
+
+        let nextCreatorHandle = undefined;
+        if (body.creatorHandle !== undefined) {
+          const handle = normalizeCreatorHandle(body.creatorHandle);
+          if (handle === null) {
+            return sendJson(
+              res,
+              400,
+              { ok: false, code: 'INVALID_HANDLE', error: 'Handle may use 1-30 letters, digits, "_" or "."' },
+              cookieHeaders,
+            );
+          }
+          nextCreatorHandle = handle;
+        }
+
+        let nextCreatorBio = undefined;
+        if (body.creatorBio !== undefined) {
+          nextCreatorBio = cleanProfileText(body.creatorBio, CREATOR_BIO_MAX);
+        }
+
+        let nextPresets = undefined;
+        if (body.presetAmountsPi !== undefined) {
+          nextPresets = parsePresetAmounts(body.presetAmountsPi);
+          if (!nextPresets) {
+            return sendJson(
+              res,
+              400,
+              { ok: false, code: 'INVALID_PRESETS', error: 'Preset amounts must be 1-6 positive Pi values, comma-separated.' },
+              cookieHeaders,
+            );
+          }
+        }
+
         let nextGoalStroops = undefined;
         let nextGoalRaw = undefined;
         if (body.goalTargetPi !== undefined) {
@@ -966,6 +1165,22 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
         if (nextTitle !== undefined) {
           settings.campaignTitle = nextTitle;
           db.setSetting('CAMPAIGN_TITLE', nextTitle);
+        }
+        if (nextCreatorName !== undefined) {
+          settings.creatorName = nextCreatorName;
+          db.setSetting('CREATOR_NAME', nextCreatorName);
+        }
+        if (nextCreatorHandle !== undefined) {
+          settings.creatorHandle = nextCreatorHandle;
+          db.setSetting('CREATOR_HANDLE', nextCreatorHandle);
+        }
+        if (nextCreatorBio !== undefined) {
+          settings.creatorBio = nextCreatorBio;
+          db.setSetting('CREATOR_BIO', nextCreatorBio);
+        }
+        if (nextPresets !== undefined) {
+          settings.presetAmountsStroops = nextPresets;
+          db.setSetting('PRESET_AMOUNTS_PI', nextPresets.map((v) => formatStroopsExact(v)).join(','));
         }
         if (nextGoalStroops !== undefined) {
           settings.goalTargetStroops = nextGoalStroops;
@@ -1170,12 +1385,161 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
         return sendJson(res, 200, { ok: true, summary, state: simState }, cookieHeaders);
       }
 
+      // 12a. Tip intent: validate amount + 28-byte memo and return the non-custodial payment details
+      if (req.method === 'POST' && pathname === '/api/tip/intent') {
+        const body = await readJsonBody(req);
+        const mode = body.mode === 'sim' ? 'sim' : 'live';
+        if (mode === 'sim' && !settings.previewMode) {
+          return sendPreviewDisabled(res, cookieHeaders);
+        }
+        const tip = parseTipRequest(body);
+        if (!tip.ok) {
+          return sendJson(res, tip.status, { ok: false, code: tip.code, error: tip.error }, cookieHeaders);
+        }
+        const to = mode === 'sim' ? SIM_CREATOR_ADDRESS : settings.creatorAddress || '';
+        if (!to) {
+          return sendJson(
+            res,
+            409,
+            { ok: false, code: 'CREATOR_NOT_CONFIGURED', error: 'This creator has not set a Pi receive address yet.' },
+            cookieHeaders,
+          );
+        }
+        return sendJson(
+          res,
+          200,
+          {
+            ok: true,
+            mode,
+            simulated: mode === 'sim',
+            amountPi: formatStroopsDisplay(tip.amountStroops),
+            walletAmount: formatStroopsExact(tip.amountStroops).replace(/\.?0+$/, ''),
+            memo: tip.memo,
+            memoBytes: tip.memoBytes,
+            memoMaxBytes: PI_MEMO_MAX_BYTES,
+            to,
+            shortTo: shortenAddress(to),
+            qrSvgUrl: `/api/qr.svg?mode=${mode}`,
+            belowAlertMinimum: tip.amountStroops < settings.minAlertStroops,
+            dust: tip.amountStroops <= settings.dustQuarantineStroops,
+            minAlertPi: formatStroopsDisplay(settings.minAlertStroops),
+            dustQuarantinePi: formatStroopsDisplay(settings.dustQuarantineStroops),
+            platformFeePi: '0',
+          },
+          cookieHeaders,
+        );
+      }
+
+      // 12b. Preview settlement simulator: a clearly simulated tip that settles in the visitor's sandbox
+      if (req.method === 'POST' && pathname === '/api/sim/tip') {
+        if (!settings.previewMode) {
+          return sendPreviewDisabled(res, cookieHeaders);
+        }
+        const body = await readJsonBody(req);
+        const tip = parseTipRequest(body);
+        if (!tip.ok) {
+          return sendJson(res, tip.status, { ok: false, code: tip.code, error: tip.error }, cookieHeaders);
+        }
+        const pending = pendingPreviewTips.get(sid) || new Map();
+        if (pending.size >= MAX_PENDING_PREVIEW_TIPS) {
+          return sendJson(
+            res,
+            429,
+            { ok: false, code: 'TOO_MANY_PENDING', error: 'Wait for your previous preview tips to settle.' },
+            cookieHeaders,
+          );
+        }
+        const seq = (simRunSeq.get(sid) || 0) + 1;
+        simRunSeq.set(sid, seq);
+        const nowIso = new Date().toISOString();
+        const txHash = crypto.createHash('sha256').update(`preview-tip:${sid}:${seq}:${Date.now()}`).digest('hex');
+        const opId = `${BigInt('129873387549800000') + BigInt(seq)}`;
+        const record = {
+          id: opId,
+          paging_token: opId,
+          transaction_hash: txHash,
+          type: 'payment',
+          asset_type: 'native',
+          from: previewVisitorAddress(sid),
+          to: SIM_CREATOR_ADDRESS,
+          amount: formatStroopsExact(tip.amountStroops),
+          created_at: nowIso,
+          transaction: { hash: txHash, ledger: 30238600 + seq, memo_type: 'text', memo: tip.memo },
+        };
+        pending.set(txHash, {
+          amountPi: formatStroopsDisplay(tip.amountStroops),
+          memo: tip.memo,
+          settleAtMs: Date.now() + previewSettleMs,
+        });
+        pendingPreviewTips.set(sid, pending);
+        const timer = setTimeout(() => {
+          const bucket = pendingPreviewTips.get(sid);
+          if (!bucket || !bucket.delete(txHash)) return;
+          if (bucket.size === 0) pendingPreviewTips.delete(sid);
+          ingestPaymentRecord(record, { mode: 'sim', sid });
+        }, previewSettleMs);
+        if (typeof timer.unref === 'function') timer.unref();
+        previewTimers.add(timer);
+        return sendJson(
+          res,
+          202,
+          { ok: true, simulated: true, txHash, amountPi: formatStroopsDisplay(tip.amountStroops), memo: tip.memo, settleInMs: previewSettleMs },
+          cookieHeaders,
+        );
+      }
+
+      // 12c. Read-only receipt lookup by transaction hash (SQLite ledger first, then Pi Mainnet Horizon)
+      if (req.method === 'GET' && pathname.startsWith('/api/tx/')) {
+        const hash = pathname.slice('/api/tx/'.length).trim().toLowerCase();
+        if (!TX_HASH_RE.test(hash)) {
+          return sendJson(
+            res,
+            400,
+            { ok: false, code: 'INVALID_TX_HASH', error: 'A Pi transaction hash is 64 hexadecimal characters.' },
+            cookieHeaders,
+          );
+        }
+        const mode = url.searchParams.get('mode') === 'sim' ? 'sim' : 'live';
+        if (mode === 'sim' && !settings.previewMode) {
+          return sendPreviewDisabled(res, cookieHeaders);
+        }
+
+        if (mode === 'sim') {
+          const pendingTip = pendingPreviewTips.get(sid)?.get(hash);
+          if (pendingTip) {
+            return sendJson(
+              res,
+              200,
+              checkingReceipt(hash, { reason: 'PREVIEW_SETTLING', source: 'preview', simulated: true, amountPi: pendingTip.amountPi, memo: pendingTip.memo }),
+              cookieHeaders,
+            );
+          }
+          const rows = db.findEventsByTxHash('sim', sid, hash);
+          if (rows.length === 0) {
+            return sendJson(res, 404, { ok: false, code: 'TX_NOT_FOUND', error: 'No preview tip with this hash in your session.' }, cookieHeaders);
+          }
+          return sendJson(
+            res,
+            200,
+            receiptFromRows(hash, rows, { source: 'preview', simulated: true, handleFor: (addr) => simHandle(addr, sid) }),
+            cookieHeaders,
+          );
+        }
+
+        const rows = db.findEventsByTxHash('live', null, hash, settings.creatorAddress);
+        if (rows.length > 0) {
+          return sendJson(res, 200, receiptFromRows(hash, rows, { source: 'ledger' }), cookieHeaders);
+        }
+        return sendJson(res, 200, await lookupHorizonReceipt(hash), cookieHeaders);
+      }
+
       // 12. Reset Current Visitor's Isolated Simulation Session
       if (req.method === 'POST' && pathname === '/api/sim/reset') {
         if (!settings.previewMode) {
           return sendPreviewDisabled(res, cookieHeaders);
         }
         db.clearSimSession(sid);
+        pendingPreviewTips.delete(sid);
         const scope = `sim:${sid}`;
         if (queues.has(scope)) {
           queues.get(scope).reset();
@@ -1203,6 +1567,8 @@ export function createPatronWallApp({ config, db, fetchImpl = fetch, autoStartSt
 
   async function close() {
     clearInterval(heartbeatInterval);
+    for (const timer of previewTimers) clearTimeout(timer);
+    previewTimers.clear();
     horizonStream.stop();
     firehoseStream.stop();
     for (const q of queues.values()) {

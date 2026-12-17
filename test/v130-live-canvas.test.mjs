@@ -62,7 +62,7 @@ test('v1.3.0: version is consistent across package.json, /healthz, footer, SoloH
   try {
     const health = await fetch(`${srv.baseUrl}/healthz`).then((r) => r.json());
     assert.equal(health.version, PKG.version);
-    const html = await fetch(`${srv.baseUrl}/`).then((r) => r.text());
+    const html = await fetch(`${srv.baseUrl}/dashboard`).then((r) => r.text());
     assert.ok(html.includes(`PatronWall v${PKG.version} · OBS Broadcast Studio`));
   } finally {
     await srv.stop();
@@ -77,7 +77,7 @@ test('v1.3.0: version is consistent across package.json, /healthz, footer, SoloH
 test('v1.3.0: Live Canvas is a 1-click stage backdrop next to Dark Stream, Chroma Green and Transparent Grid', async () => {
   const srv = await startTestServer();
   try {
-    const html = await fetch(`${srv.baseUrl}/`).then((r) => r.text());
+    const html = await fetch(`${srv.baseUrl}/dashboard`).then((r) => r.text());
     const backdrops = [...html.matchAll(/data-stage-bg="([a-z]+)"/g)].map((m) => m[1]);
     assert.deepEqual(backdrops, ['dark', 'chroma', 'grid', 'live']);
     assert.ok(html.includes('Live Canvas'));

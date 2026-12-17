@@ -4,29 +4,41 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PatronWall OBS Overlay: Alerts</title>
+  <link rel="preload" href="/fonts/public-sans-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/overlays/overlay.css">
 </head>
 <body data-overlay="alerts">
   <div id="overlay-root" class="overlay-root alerts-stage">
     <div id="alert-card" class="alert-card is-empty" role="status" aria-live="polite">
-      <div class="alert-pill-row">
-        <span id="alert-badge-main" class="badge-pill badge-cyan">
-          <span id="alert-badge-main-text">VERIFIED PI TIP · 0% FEE</span>
-        </span>
-        <span id="alert-badge-tier" class="badge-pill badge-subtle" hidden>Supporter</span>
+      <div class="alert-inner">
+        <div class="alert-row-top">
+          <div class="alert-sender-group">
+            <span id="alert-avatar" class="alert-avatar" aria-hidden="true">MB</span>
+            <div class="alert-name-line">
+              <span id="alert-sender" class="alert-sender">@maya_builds</span>
+              <span id="alert-action-word" class="alert-action-word">tipped</span>
+            </div>
+          </div>
+          <span id="alert-amount" class="alert-amount tabular-nums">+12.50 Pi</span>
+        </div>
+
+        <div class="alert-body">
+          <p id="alert-message" class="alert-message">Keep building Pi tools!</p>
+          <div class="alert-badges">
+            <span id="alert-verified-pill" class="alert-verified-pill">
+              <svg class="verified-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"/>
+                <polyline points="8.5 12.5 11 15 15.5 9.5"/>
+              </svg>
+              <span id="alert-verified-text">Verified on Pi Mainnet · 0% fee</span>
+            </span>
+            <span id="alert-badge-tier" class="alert-tier-pill" hidden></span>
+          </div>
+        </div>
       </div>
-      <div class="alert-amount-row">
-        <span id="alert-amount" class="alert-amount tabular-nums">12.50 Pi</span>
-        <span class="alert-from-word">from</span>
-        <span id="alert-sender" class="alert-sender">@maya_builds</span>
-      </div>
-      <p id="alert-message" class="alert-message">"Keep building open-source Pi tools!"</p>
-      <div id="alert-shield-pill" class="alert-shield-pill">
-        <svg class="shield-mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M9 12l2 2 4-4"/>
-          <circle cx="12" cy="12" r="9"/>
-        </svg>
-        <span id="alert-tx" class="tabular-nums">5-Layer Shield Cleared · 0ms XSS</span>
+
+      <div class="alert-progress-track" aria-hidden="true">
+        <div id="alert-progress-bar" class="alert-progress-bar"></div>
       </div>
     </div>
   </div>

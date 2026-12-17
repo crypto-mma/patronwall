@@ -60,6 +60,13 @@ test('all core HTTP routes return 200 and omit frame-blocking X-Frame-Options he
     const routes = [
       '/healthz',
       '/',
+      '/tip',
+      '/dashboard',
+      '/base.css',
+      '/tip.css',
+      '/tip.js',
+      '/pi-memo.js',
+      '/fonts/public-sans-latin-wght.woff2',
       '/styles.css',
       '/studio.js',
       '/overlay/alerts',
@@ -833,20 +840,27 @@ test('v1.2.0+: live-on-load bootstrap, auto-stream tips, single Panic Hide, Safe
     assert.equal(streamTip.summary.credited, 1);
     assert.equal(streamTip.summary.popupsQueued, 1);
 
-    // 4. Wave 2-4 Stitch OBS Broadcast Control Room invariants: single header Panic Hide, red ON AIR brand, real QR, zero external CDN
-    const html = await fetch(`${srv.baseUrl}/`).then((r) => r.text());
+    // 4. Stitch v4 Tip Page (/) and Creator Dashboard (/dashboard) invariants: single header Panic Hide, ON AIR, real QR, zero external CDN
+    const tipHtml = await fetch(`${srv.baseUrl}/`).then((r) => r.text());
+    assert.ok(tipHtml.includes('href="/dashboard"'), 'Public tip page must link to Creator dashboard');
+    assert.ok(tipHtml.includes('0/28 bytes'), 'Public tip page must display 28-byte UTF-8 memo counter');
+    assert.ok(!/<(?:script|link)[^>]+https?:\/\//i.test(tipHtml), 'Tip page must have zero external HTTP(S) script/stylesheet links');
+
+    const html = await fetch(`${srv.baseUrl}/dashboard`).then((r) => r.text());
     const panicBtnMatches = html.match(/id="[^"]*panic[^"]*-btn"/g) || [];
     assert.deepEqual(panicBtnMatches, ['id="panic-hide-btn"'], 'Must have exactly ONE Panic Hide button in header');
-    assert.ok(html.includes('id="nav-control-room"'));
-    assert.ok(html.includes('id="nav-safety"'));
-    assert.ok(html.includes('id="nav-streak-wall"'));
-    assert.ok(html.includes('id="nav-qr-export"'));
-    assert.ok(html.includes('id="view-safety"'));
-    assert.ok(html.includes('ON AIR'), 'Header must preserve PatronWall red ON AIR identity');
+    assert.ok(html.includes('id="nav-home"'));
+    assert.ok(html.includes('id="nav-tips"'));
+    assert.ok(html.includes('id="nav-overlay"'));
+    assert.ok(html.includes('id="nav-shield"'));
+    assert.ok(html.includes('id="nav-settings"'));
+    assert.ok(html.includes('id="view-home"'));
+    assert.ok(html.includes('id="view-overlay"'));
+    assert.ok(html.includes('id="view-shield"'));
+    assert.ok(html.includes('ON AIR'), 'Header must preserve PatronWall ON AIR identity');
     assert.ok(!html.includes('ON AIR STANDBY'));
-    // v1.2.0: header badge and header button ship in the same live state; footer and dust label polish
     assert.ok(html.includes('<span id="on-air-label">ON AIR</span>'));
-    assert.ok(html.includes('<span id="on-air-btn-label">On Air Active</span>'));
+    assert.ok(html.includes('<span id="on-air-btn-label" class="sr-only">On Air Active</span>'));
     assert.ok(html.includes('Dust ≤0.001 Pi Blocked'));
     assert.ok(!html.includes('&lt;=0.001'));
     assert.ok(html.includes('PatronWall v1.3.0'));
@@ -856,28 +870,23 @@ test('v1.2.0+: live-on-load bootstrap, auto-stream tips, single Panic Hide, Safe
     assert.ok(!html.includes('Material Symbols'), 'Zero external Material Symbols CDN');
     assert.ok(!/<(?:script|link)[^>]+https?:\/\//i.test(html), 'No external HTTP(S) script or stylesheet links');
 
-    // Control Room houses Stitch 12-col OBS broadcast room + 3-panel telemetry row + real /api/qr.svg
-    const controlRoomStart = html.indexOf('id="view-control-room"');
-    const safetyStart = html.indexOf('id="view-safety"');
-    assert.ok(controlRoomStart > 0 && safetyStart > controlRoomStart);
-    const controlRoomHtml = html.slice(controlRoomStart, safetyStart);
     for (const requiredToken of [
+      'Settlement history',
+      'Add to OBS',
+      'Alert queue',
       'Dark Stream',
       'Chroma Green',
       'Transparent Grid',
       'Test Verified Tip',
       'Serial FIFO Queue',
-      'Live Mainnet Firehose',
-      'Simulated Tip Studio',
       'Horizon SSE Stream',
       'Subscribe Live Firehose',
-      '5-Layer Broadcast Shield',
       '30-Day Renewal Streak Wall',
-      'Creator Receive QR &amp; Export Kit',
+      'Creator Receive QR',
       '/api/qr.svg?mode=sim',
       '/overlay/alerts?embed=1&amp;mode=sim',
     ]) {
-      assert.ok(controlRoomHtml.includes(requiredToken), `Control Room must include "${requiredToken}"`);
+      assert.ok(html.includes(requiredToken), `Dashboard must include "${requiredToken}"`);
     }
 
     const favicon = await fetch(`${srv.baseUrl}/favicon.svg`).then((r) => r.text());

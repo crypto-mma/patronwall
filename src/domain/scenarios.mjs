@@ -36,27 +36,27 @@ const STREAM_TIP_ROTATION = [
   {
     from: SUPPORTER_KAI,
     amount: '8.5000000',
-    memo: 'Coffee on me for tonight\'s live build!',
+    memo: 'Coffee for tonight\'s build!',
   },
   {
     from: SUPPORTER_HANA,
     amount: '15.0000000',
-    memo: 'Clean OBS setup, glad to support the stream.',
+    memo: 'Clean OBS setup, love it!',
   },
   {
     from: SUPPORTER_LEO,
     amount: '5.0000000',
-    memo: 'New mic sounds super crisp tonight!',
+    memo: 'New mic sounds so crisp!',
   },
   {
     from: SUPPORTER_GOLD,
     amount: '20.0000000',
-    memo: 'Thanks for shipping the open-source toolkit!',
+    memo: 'Thanks for the open toolkit!',
   },
   {
     from: SUPPORTER_ALPHA,
     amount: '12.5000000',
-    memo: 'Keep building open-source Pi tools!',
+    memo: 'Keep building Pi tools!',
   },
 ];
 
@@ -191,7 +191,7 @@ export function buildBootstrapEvents(nowMs = Date.now()) {
           hash: txHero,
           ledger: baseLedger,
           memo_type: 'text',
-          memo: 'Keep building open-source Pi tools!',
+          memo: 'Keep building Pi tools!',
         },
       },
     ],
@@ -301,7 +301,7 @@ export function buildScenarioEvents(scenarioId, runSeq = 1, nowMs = Date.now()) 
               hash: txHash,
               ledger: baseLedger + 1,
               memo_type: 'text',
-              memo: 'Keep building open-source Pi tools!',
+              memo: 'Keep building Pi tools!',
             },
           },
         ],
@@ -380,10 +380,10 @@ export function buildScenarioEvents(scenarioId, runSeq = 1, nowMs = Date.now()) 
     case 'spam_wave': {
       const spamMemos = [
         'www.pigcv.net 314159',
-        'https://pigcv.net/claim-314159',
+        'https://pigcv.net/c314159',
         'claim-pi-airdrop.xyz',
         'www.pigcv.net',
-        '314159 GCV exchange https://evil.com',
+        '314159 GCV https://evil.com',
       ];
       return {
         scenarioId,
@@ -431,7 +431,7 @@ export function buildScenarioEvents(scenarioId, runSeq = 1, nowMs = Date.now()) 
               hash: txHash,
               ledger: baseLedger + 4,
               memo_type: 'text',
-              memo: '<script>alert("xss")</script> https://pigcv.net/steal',
+              memo: '<script>x</script>pigcv.net',
             },
           },
         ],
@@ -456,7 +456,7 @@ export function buildScenarioEvents(scenarioId, runSeq = 1, nowMs = Date.now()) 
           hash: fixedTxHash,
           ledger: baseLedger + 5,
           memo_type: 'text',
-          memo: 'Idempotent replay verification tip',
+          memo: 'Idempotent replay check',
         },
       };
       return {
@@ -487,7 +487,7 @@ export function buildScenarioEvents(scenarioId, runSeq = 1, nowMs = Date.now()) 
               hash: tx1,
               ledger: baseLedger + 6,
               memo_type: 'text',
-              memo: 'Sent while stream was offline (silent catch-up 1)',
+              memo: 'Sent while offline (1)',
             },
           },
           {
@@ -504,7 +504,7 @@ export function buildScenarioEvents(scenarioId, runSeq = 1, nowMs = Date.now()) 
               hash: tx2,
               ledger: baseLedger + 7,
               memo_type: 'text',
-              memo: 'Sent while stream was offline (silent catch-up 2)',
+              memo: 'Sent while offline (2)',
             },
           },
         ],

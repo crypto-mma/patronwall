@@ -330,6 +330,23 @@ export class PatronWallDb {
     return stmt.all(limit);
   }
 
+  /**
+   * Read-only receipt lookup: every stored operation of one transaction in a scope.
+   * Live lookups are limited to the active creator address; sim lookups to the visitor's session.
+   */
+  findEventsByTxHash(mode, sessionId, txHash, creatorAddress = '') {
+    if (mode === 'sim') {
+      return this.db
+        .prepare('SELECT * FROM sim_supporter_events WHERE session_id = ? AND tx_hash = ? ORDER BY id ASC')
+        .all(sessionId, txHash);
+    }
+    const addr = String(creatorAddress || '').trim();
+    if (!addr) return [];
+    return this.db
+      .prepare('SELECT * FROM supporter_events WHERE to_account = ? AND tx_hash = ? ORDER BY id ASC')
+      .all(addr, txHash);
+  }
+
   getShieldAudit(scope, limit = 20) {
     const stmt = this.db.prepare(`
       SELECT * FROM shield_audit

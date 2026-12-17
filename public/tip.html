@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tip in Pi · PatronWall</title>
+  <meta name="description" content="Send a voluntary Pi tip straight to this creator's wallet. 0% platform fee, verified on Pi Mainnet.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="preload" href="/fonts/public-sans-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/base.css">
+  <link rel="stylesheet" href="/tip.css">
+</head>
+<body class="tip-body">
+  <header class="tip-topbar">
+    <div class="tip-topbar-inner">
+      <a class="brand" href="/" id="brand-link">
+        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49"/><path d="M7.76 16.24a6 6 0 0 1 0-8.49"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M4.93 19.07a10 10 0 0 1 0-14.14"/></svg>
+        <span>PatronWall</span>
+      </a>
+      <div class="tip-topbar-right">
+        <span id="live-chip" class="chip-live" role="status" aria-live="polite"><span class="live-dot" aria-hidden="true"></span><span id="live-chip-label">LIVE</span></span>
+        <a id="dashboard-link" class="btn btn-outline topbar-link" href="/dashboard">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          <span class="topbar-link-label">Creator dashboard</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <div id="preview-banner" class="preview-banner" role="note" hidden>
+    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <span><strong>Preview mode.</strong> Demo creator and simulated settlements. No real Pi moves.</span>
+  </div>
+
+  <!-- Screen 1: creator tip page -->
+  <main id="view-tip" class="tip-layout">
+    <section class="tip-col-left">
+      <article class="card creator-card" aria-labelledby="creator-name">
+        <div class="creator-head">
+          <span id="creator-avatar" class="creator-avatar is-live" aria-hidden="true">PW</span>
+          <div class="creator-id">
+            <h1 id="creator-name" class="creator-name">PatronWall Creator</h1>
+            <p class="creator-handle-line"><span id="creator-handle"></span><span id="creator-live-sep" class="sep" aria-hidden="true"> · </span><span id="creator-live" class="creator-live">Live now</span></p>
+            <p id="creator-bio" class="creator-bio"></p>
+          </div>
+        </div>
+        <div class="creator-stats">
+          <div class="stat"><span id="stat-raised" class="stat-value num">0.00 Pi</span><span class="stat-label">raised in 30 days</span></div>
+          <div class="stat"><span id="stat-supporters" class="stat-value num">0</span><span class="stat-label">supporters</span></div>
+          <div class="stat"><span id="stat-goal-pct" class="stat-value num">0%</span><span class="stat-label">of goal</span></div>
+        </div>
+        <div id="goal-block" class="goal-block">
+          <div class="progress" role="progressbar" aria-labelledby="goal-label" aria-valuemin="0" aria-valuemax="100" id="goal-progress"><div id="goal-fill" class="progress-fill"></div></div>
+          <span id="goal-label" class="goal-label num">0.00 / 0.00 Pi goal</span>
+        </div>
+      </article>
+
+      <article class="card supporters-card" aria-labelledby="top-title">
+        <h2 id="top-title" class="card-title section-title">Top supporters this month</h2>
+        <ol id="top-supporters" class="supporter-list"></ol>
+      </article>
+
+      <article class="card messages-card" aria-labelledby="messages-title">
+        <h2 id="messages-title" class="card-title section-title">Recent messages</h2>
+        <ul id="recent-messages" class="message-list"></ul>
+      </article>
+    </section>
+
+    <aside class="tip-col-right">
+      <form id="tip-form" class="card tip-card" novalidate>
+        <h2 class="tip-card-title">Tip <span id="tip-creator-name">this creator</span></h2>
+        <p class="tip-card-sub">Your tip and message pop up on the live stream.</p>
+
+        <div class="amount-display" aria-live="polite"><span id="amount-display" class="num">12.50</span><span class="amount-unit">Pi</span></div>
+
+        <div id="amount-chips" class="amount-chips" role="radiogroup" aria-label="Tip amount in Pi"></div>
+        <button id="other-amount-btn" type="button" class="btn btn-outline btn-block other-amount-btn" aria-expanded="false" aria-controls="custom-amount-wrap">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>Other amount</span>
+        </button>
+        <div id="custom-amount-wrap" class="custom-amount" hidden>
+          <label class="sr-only" for="custom-amount">Custom amount in Pi</label>
+          <input id="custom-amount" class="text-input num" type="text" inputmode="decimal" autocomplete="off" placeholder="Amount in Pi" maxlength="16">
+          <span class="custom-unit" aria-hidden="true">Pi</span>
+        </div>
+        <p id="amount-hint" class="hint amount-hint" role="status" aria-live="polite" hidden></p>
+
+        <div class="memo-field">
+          <label class="sr-only" for="memo-input">Message for the stream (up to 28 bytes)</label>
+          <input id="memo-input" class="text-input memo-input" type="text" autocomplete="off" placeholder="Add a message for the stream" aria-describedby="memo-counter memo-hint">
+          <span id="memo-counter" class="memo-counter num" aria-live="polite">0/28 bytes</span>
+        </div>
+        <p id="memo-hint" class="hint memo-hint">Pi memos hold 28 bytes. Korean letters use 3 and emoji 4.</p>
+
+        <div class="cta-bar">
+          <p class="trust-line">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+            <span>0% platform fee</span>
+            <span class="sep" aria-hidden="true">·</span>
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <span>Verified on Pi Mainnet</span>
+          </p>
+          <button id="tip-cta" type="submit" class="btn btn-primary btn-cta btn-block">Tip 12.50 Pi</button>
+        </div>
+        <p id="tip-error" class="hint hint-danger form-error" role="alert" hidden></p>
+
+        <div class="tip-card-links">
+          <button id="qr-toggle-btn" type="button" class="btn btn-ghost" aria-expanded="false" aria-controls="qr-panel">Or scan the creator's Pi wallet QR</button>
+          <button id="check-status-btn" type="button" class="btn btn-ghost">Already sent? Check a tip status</button>
+        </div>
+        <div id="qr-panel" class="qr-panel" hidden>
+          <img id="qr-panel-img" class="qr-img" src="/api/qr.svg" alt="QR code of the creator's Pi Mainnet receive address" width="200" height="200">
+          <p id="qr-panel-note" class="hint">Scan with Pi Wallet. Add your message as the memo.</p>
+        </div>
+      </form>
+    </aside>
+  </main>
+
+  <!-- Screen 3: settlement receipt (3 states) -->
+  <main id="view-receipt" class="receipt-layout" hidden>
+    <section class="receipt-col-main">
+      <button id="receipt-back-btn" type="button" class="btn btn-ghost receipt-back">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        <span id="receipt-back-label">Back to tip page</span>
+      </button>
+
+      <div id="receipt-hero" class="receipt-hero" data-state="checking" role="status" aria-live="polite">
+        <span id="receipt-icon" class="receipt-icon" aria-hidden="true">
+          <svg class="state-svg state-verified" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 12.5 10 17 19 7.5"/></svg>
+          <svg class="state-svg state-checking" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><polyline points="12 8 12 12 15 14"/></svg>
+          <svg class="state-svg state-not_shown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg>
+        </span>
+        <h1 id="receipt-title" class="receipt-title">Checking Pi Mainnet</h1>
+        <p id="receipt-amount" class="receipt-amount num">0.00 Pi</p>
+        <p id="receipt-reason" class="badge receipt-reason" hidden></p>
+        <p id="receipt-sub" class="receipt-sub">This page updates by itself.</p>
+        <p id="receipt-source" class="receipt-source"></p>
+      </div>
+
+      <ol id="step-tracker" class="card step-tracker" aria-label="Settlement progress">
+        <li class="step" data-step="sent"><span class="step-dot" aria-hidden="true"></span><span class="step-label">Sent from your wallet</span></li>
+        <li class="step" data-step="found"><span class="step-dot" aria-hidden="true"></span><span class="step-label">Found on Pi Mainnet</span></li>
+        <li class="step" data-step="shown"><span class="step-dot" aria-hidden="true"></span><span class="step-label">Shown on stream</span></li>
+      </ol>
+
+      <div id="receipt-watch" class="card receipt-watch" hidden>
+        <h2 class="card-title">Waiting for your payment</h2>
+        <p class="hint">We are watching this creator's Pi Mainnet account for <strong id="watch-amount" class="num">0.00 Pi</strong><span id="watch-memo-wrap"> with the memo <strong id="watch-memo"></strong></span>. You can also paste the transaction hash from Pi Wallet.</p>
+        <form id="watch-hash-form" class="hash-form">
+          <label class="sr-only" for="watch-hash-input">Transaction hash</label>
+          <input id="watch-hash-input" class="text-input mono" type="text" autocomplete="off" spellcheck="false" placeholder="64-character transaction hash" maxlength="64">
+          <button type="submit" class="btn btn-outline">Check</button>
+        </form>
+        <p id="watch-error" class="hint hint-danger" role="alert" hidden></p>
+      </div>
+
+      <article id="receipt-card" class="card receipt-card" hidden>
+        <div class="card-head">
+          <h2 class="card-title">Settlement receipt</h2>
+          <span id="receipt-badge" class="badge badge-pending">Checking</span>
+        </div>
+        <dl class="detail-list">
+          <div class="detail-row"><dt>Amount</dt><dd id="rc-amount" class="num">-</dd></div>
+          <div class="detail-row"><dt>PatronWall fee</dt><dd class="num">0 Pi</dd></div>
+          <div class="detail-row detail-strong"><dt>Creator receives</dt><dd id="rc-receives" class="num">-</dd></div>
+        </dl>
+        <div class="receipt-perforation" aria-hidden="true"></div>
+        <dl class="detail-list">
+          <div class="detail-row"><dt>From</dt><dd id="rc-from" class="mono">-</dd></div>
+          <div class="detail-row"><dt>To</dt><dd id="rc-to" class="mono">-</dd></div>
+          <div class="detail-row"><dt>Ledger</dt><dd id="rc-ledger" class="num">-</dd></div>
+          <div class="detail-row detail-copy"><dt>Transaction</dt><dd><span id="rc-tx" class="mono">-</span><button id="rc-copy-tx" type="button" class="icon-btn" aria-label="Copy transaction hash"><svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></dd></div>
+          <div class="detail-row"><dt>Message</dt><dd id="rc-memo">-</dd></div>
+        </dl>
+      </article>
+
+      <div class="receipt-actions">
+        <a id="explorer-link" class="btn btn-outline btn-block" href="#" target="_blank" rel="noopener noreferrer" hidden>View on Pi Block Explorer</a>
+        <button id="receipt-done-btn" type="button" class="btn btn-primary btn-cta btn-block">Done</button>
+      </div>
+    </section>
+
+    <aside class="receipt-col-side">
+      <article class="card status-legend" aria-labelledby="legend-title">
+        <h2 id="legend-title" class="card-title">What each status means</h2>
+        <ul class="legend-list">
+          <li class="legend-item"><span class="legend-icon is-verified" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 12.5 10 17 19 7.5"/></svg></span><div><p class="legend-name">Verified</p><p class="legend-desc">Found on Pi Mainnet Horizon. Credited to the creator and shown on stream.</p></div></li>
+          <li class="legend-item"><span class="legend-icon is-checking" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><polyline points="12 8 12 12 15 14"/></svg></span><div><p class="legend-name">Checking Pi Mainnet</p><p class="legend-desc">Not on Horizon yet. This page refreshes by itself.</p></div></li>
+          <li class="legend-item"><span class="legend-icon is-not_shown" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="7" x2="17" y2="17"/><line x1="17" y1="7" x2="7" y2="17"/></svg></span><div><p class="legend-name">Not shown on stream</p><p class="legend-desc">Below the <span id="legend-min-alert" class="num">0.10</span> Pi alert minimum or caught up while the stream was offline. Still credited if valid.</p></div></li>
+        </ul>
+        <p class="legend-foot">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/></svg>
+          <span>Tips of <span id="legend-dust" class="num">0.001</span> Pi or less are treated as dust and quarantined.</span>
+        </p>
+      </article>
+    </aside>
+  </main>
+
+  <footer class="tip-footer">
+    <span>PatronWall never holds keys or funds.</span>
+    <span class="tip-footer-links"><a href="/privacy">Privacy</a><a href="/terms">Terms</a></span>
+  </footer>
+
+  <!-- Screen 2: confirm and pay (bottom sheet on mobile, modal on desktop) -->
+  <div id="pay-sheet" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="pay-title" hidden>
+    <div class="sheet" role="document">
+      <span class="sheet-grabber" aria-hidden="true"></span>
+      <div class="sheet-head">
+        <span class="pi-badge" aria-hidden="true">π</span>
+        <h2 id="pay-title" class="sheet-title">Confirm your tip</h2>
+      </div>
+      <p id="pay-amount" class="pay-amount num">12.50 Pi</p>
+      <p id="pay-to" class="pay-to">to this creator</p>
+
+      <p id="pay-preview-note" class="pay-preview-note" hidden>Preview address of a demo creator. Do not send real Pi to it. Use the simulator below.</p>
+
+      <dl class="detail-list pay-details">
+        <div class="detail-row detail-copy"><dt>Creator wallet</dt><dd><span id="pay-address" class="mono">-</span><button id="copy-address-btn" type="button" class="icon-btn" aria-label="Copy creator address"><svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></dd></div>
+        <div class="detail-row detail-copy"><dt>Amount to send</dt><dd><span id="pay-wallet-amount" class="num">-</span><button id="copy-amount-btn" type="button" class="icon-btn" aria-label="Copy amount"><svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></dd></div>
+        <div id="pay-memo-row" class="detail-row detail-copy"><dt>Memo</dt><dd><span id="pay-memo">-</span><button id="copy-memo-btn" type="button" class="icon-btn" aria-label="Copy memo"><svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></dd></div>
+        <div class="detail-row"><dt>PatronWall fee</dt><dd class="fee-zero num">0 Pi (0%)</dd></div>
+        <div class="detail-row"><dt>Network fee</dt><dd>Pi base fee, paid in your wallet</dd></div>
+      </dl>
+      <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
+
+      <div class="pay-qr">
+        <img id="pay-qr-img" class="qr-img" src="/api/qr.svg" alt="QR code of the creator's Pi Mainnet receive address" width="168" height="168">
+        <p class="hint">Scan or paste the address in Pi Wallet, send the exact amount and paste the memo.</p>
+      </div>
+
+      <p class="lock-note">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        <span>PatronWall never holds your Pi. It goes straight to the creator's wallet on Pi Mainnet.</span>
+      </p>
+
+      <button id="pay-primary-btn" type="button" class="btn btn-primary btn-cta btn-block">I've sent it, check status</button>
+      <p id="pay-error" class="hint hint-danger" role="alert" hidden></p>
+      <button id="pay-cancel-btn" type="button" class="btn btn-ghost btn-block pay-cancel">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Check a tip status by transaction hash -->
+  <div id="lookup-sheet" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="lookup-title" hidden>
+    <div class="sheet sheet-compact" role="document">
+      <span class="sheet-grabber" aria-hidden="true"></span>
+      <h2 id="lookup-title" class="sheet-title">Check a tip status</h2>
+      <p class="hint">Paste the transaction hash from Pi Wallet. PatronWall reads it from this creator's ledger or Pi Mainnet Horizon. Nothing is written.</p>
+      <form id="lookup-form" class="hash-form">
+        <label class="sr-only" for="lookup-input">Transaction hash</label>
+        <input id="lookup-input" class="text-input mono" type="text" autocomplete="off" spellcheck="false" placeholder="64-character transaction hash" maxlength="64">
+        <button type="submit" class="btn btn-primary">Check</button>
+      </form>
+      <p id="lookup-error" class="hint hint-danger" role="alert" hidden></p>
+      <button id="lookup-cancel-btn" type="button" class="btn btn-ghost btn-block pay-cancel">Cancel</button>
+    </div>
+  </div>
+
+  <script src="/pi-memo.js"></script>
+  <script src="/tip.js"></script>
+</body>
+</html>

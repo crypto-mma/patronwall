@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Creator Dashboard · PatronWall</title>
+  <meta name="description" content="Manage your PatronWall OBS overlays, Pi Mainnet settlement history, Broadcast Shield, and creator tip page.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="preload" href="/fonts/public-sans-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/base.css">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="dash-body">
+  <!-- Top Dashboard Header -->
+  <header class="dash-topbar">
+    <div class="dash-topbar-inner">
+      <div class="dash-topbar-left">
+        <a id="brand-home-link" href="/dashboard" class="brand" data-nav-home="1">
+          <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49"/><path d="M7.76 16.24a6 6 0 0 1 0-8.49"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M4.93 19.07a10 10 0 0 1 0-14.14"/></svg>
+          <span>PatronWall</span>
+        </a>
+      </div>
+
+      <nav class="dash-nav" role="tablist" aria-label="Dashboard sections">
+        <button id="nav-home" type="button" class="dash-tab is-active" role="tab" aria-selected="true" data-view="home">Home</button>
+        <button id="nav-tips" type="button" class="dash-tab" role="tab" aria-selected="false" data-view="tips">Tips</button>
+        <button id="nav-overlay" type="button" class="dash-tab" role="tab" aria-selected="false" data-view="overlay">Overlay</button>
+        <button id="nav-shield" type="button" class="dash-tab" role="tab" aria-selected="false" data-view="shield">Shield</button>
+        <button id="nav-settings" type="button" class="dash-tab" role="tab" aria-selected="false" data-view="settings">Settings</button>
+      </nav>
+
+      <div class="dash-topbar-actions">
+        <a id="public-tip-link" class="btn btn-outline dash-tip-link" href="/">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          <span class="dash-tip-link-label">Tip page</span>
+        </a>
+
+        <button id="open-settings-btn" type="button" class="on-air-chip" data-on-air="true" aria-pressed="true" title="Live: open Stream Settings">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="on-air-label">ON AIR</span>
+          <span id="on-air-btn-label" class="sr-only">On Air Active</span>
+        </button>
+
+        <button id="panic-hide-btn" type="button" class="btn btn-danger-outline dash-panic-btn" aria-pressed="false">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+            <line x1="1" y1="1" x2="23" y2="23"/>
+          </svg>
+          <span id="panic-hide-label">Panic Hide</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Explicit Degraded Stream Banner (shown only if live stream disconnects) -->
+  <div id="degraded-banner" class="degraded-banner" hidden role="alert">
+    <div class="degraded-inner">
+      <span class="degraded-title">Live stream reconnecting</span>
+      <span id="degraded-detail" class="degraded-detail">Retrying connection with cursor backfill...</span>
+    </div>
+  </div>
+
+  <!-- Main Dashboard Container -->
+  <main class="dash-canvas">
+    <!-- TAB 1: HOME (Stitch v4 KPI row + Settlement History + Add to OBS + Alert Queue) -->
+    <section id="view-home" class="view-panel" role="tabpanel" aria-labelledby="nav-home">
+      <div class="kpi-row-3">
+        <article class="card kpi-hero-card">
+          <p class="kpi-eyebrow">Raised in last 30 days</p>
+          <p id="home-raised-val" class="kpi-big num">0.00 Pi</p>
+          <p id="home-raised-sub" class="kpi-sub">0% platform fee</p>
+          <div class="kpi-goal-wrap">
+            <div class="kpi-goal-meta">
+              <span id="home-goal-label" class="kpi-goal-text num">0.00 / 500.00 Pi goal</span>
+              <span id="home-goal-pct" class="kpi-goal-pct num">0%</span>
+            </div>
+            <div class="progress" aria-hidden="true">
+              <div id="home-goal-fill" class="progress-fill" style="width:0%;"></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card kpi-hero-card kpi-desktop-card">
+          <p class="kpi-eyebrow">Supporters</p>
+          <p id="home-supporters-val" class="kpi-big num">0</p>
+          <p id="home-supporters-sub" class="kpi-sub">30-day verified supporters</p>
+          <div class="kpi-foot">
+            <button id="goto-streak-btn" type="button" class="badge badge-pending badge-btn">
+              <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M8.5 13.5 7 21l5-3 5 3-1.5-7.5"/></svg>
+              <span id="home-streak-badge">Active streak</span>
+            </button>
+          </div>
+        </article>
+
+        <article class="card kpi-hero-card kpi-shield-card">
+          <p class="kpi-eyebrow">Shield blocked</p>
+          <p id="home-shield-val" class="kpi-big num">0</p>
+          <p id="home-shield-sub" class="kpi-sub">0 dust · 0 phishing links</p>
+          <div class="kpi-foot">
+            <button id="goto-safety-btn" type="button" class="badge badge-verified badge-btn">
+              <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+              <span>Auto-filter active</span>
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <div class="dash-main-grid">
+        <!-- Left: Settlement History (desktop table + mobile recent tips list) -->
+        <article class="card history-card">
+          <div class="history-head">
+            <h1 class="card-title history-title">Settlement history</h1>
+            <div class="filter-chips" role="group" aria-label="Filter settlements">
+              <button type="button" class="filter-chip is-active" data-history-filter="all" aria-pressed="true">All</button>
+              <button type="button" class="filter-chip" data-history-filter="verified" aria-pressed="false">Verified</button>
+              <button type="button" class="filter-chip" data-history-filter="silent" aria-pressed="false">Silent</button>
+              <button type="button" class="filter-chip" data-history-filter="filtered" aria-pressed="false">Filtered</button>
+            </div>
+            <button id="mobile-see-all-btn" type="button" class="btn btn-ghost mobile-see-all">See all</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="settlement-table">
+              <thead>
+                <tr>
+                  <th scope="col">Time</th>
+                  <th scope="col">Supporter</th>
+                  <th scope="col">Amount</th>
+                  <th scope="col">Message</th>
+                  <th scope="col">Transaction</th>
+                  <th scope="col" class="col-status">Status</th>
+                </tr>
+              </thead>
+              <tbody id="settlement-tbody">
+                <tr><td colspan="6" class="empty-cell">Loading settlement history...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <ul id="mobile-recent-list" class="mobile-recent-list" aria-label="Recent tips"></ul>
+
+          <div class="history-foot">
+            <a id="home-export-html-link" class="download-link" href="/api/export/supporters.html?mode=sim&amp;download=1">
+              <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Download supporters.html</span>
+            </a>
+            <span id="settlement-count" class="history-count num">Showing 0 recent settlements</span>
+          </div>
+        </article>
+
+        <!-- Right: Add to OBS + Alert Queue -->
+        <aside class="dash-side-stack">
+          <article class="card obs-quick-card">
+            <div class="card-head">
+              <div class="card-title-icon">
+                <svg class="icon icon-violet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                <h2 class="card-title">Add to OBS</h2>
+              </div>
+              <button id="open-overlay-tab-btn" type="button" class="btn btn-ghost btn-compact-link">Full stage</button>
+            </div>
+
+            <div id="mini-obs-preview" class="mini-obs-preview" aria-live="polite">
+              <div class="mini-obs-card">
+                <span id="mini-obs-amount" class="mini-obs-amount num">+12.50 Pi</span>
+                <span id="mini-obs-sender" class="mini-obs-sender">@maya_builds</span>
+              </div>
+            </div>
+
+            <div class="obs-url-row">
+              <div class="obs-url-box mono" id="home-obs-url-text">/overlay/alerts</div>
+              <button id="home-copy-alerts-btn" type="button" class="btn btn-primary obs-copy-primary" data-copy-route="/overlay/alerts">
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>Copy URL</span>
+              </button>
+            </div>
+
+            <div class="obs-secondary-chips">
+              <button type="button" class="btn btn-outline obs-chip-btn" data-copy-route="/overlay/goal">
+                <svg class="icon-sm icon-violet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>Goal bar URL</span>
+              </button>
+              <button type="button" class="btn btn-outline obs-chip-btn" data-copy-route="/overlay/ticker">
+                <svg class="icon-sm icon-violet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>Ticker URL</span>
+              </button>
+            </div>
+
+            <button id="home-test-alert-btn" type="button" class="btn btn-outline btn-block obs-test-btn">Send test alert</button>
+          </article>
+
+          <article class="card queue-quick-card">
+            <div class="card-head">
+              <h2 class="card-title">Alert queue</h2>
+              <span id="home-queue-meta" class="badge badge-violet num">1 active · 5.0s</span>
+            </div>
+            <div class="queue-now-strip">
+              <span id="home-queue-now" class="queue-now-label num">Ready</span>
+              <div class="progress" aria-hidden="true"><div id="home-queue-progress" class="progress-fill" style="width:20%;"></div></div>
+            </div>
+            <div class="queue-btn-row">
+              <button id="home-btn-skip" type="button" class="btn btn-outline queue-ctrl-btn">Skip</button>
+              <button id="home-btn-replay" type="button" class="btn btn-outline queue-ctrl-btn">Replay</button>
+              <button id="home-btn-pause" type="button" class="btn btn-outline queue-ctrl-btn"><span id="home-btn-pause-label">Pause</span></button>
+            </div>
+          </article>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: TIPS (30-Day Renewal Streak Wall) -->
+    <section id="view-tips" class="view-panel" role="tabpanel" aria-labelledby="nav-tips" hidden>
+      <div class="view-header">
+        <div>
+          <h1 class="view-title">30-Day Renewal Streak Wall</h1>
+          <p class="view-subtitle">Rolling 30-day voluntary supporters with streak tiers, renewal windows, and Pi Block Explorer proofs.</p>
+        </div>
+        <span id="wall-summary-pill" class="badge badge-violet num">0 active · 0.00 Pi (30d)</span>
+      </div>
+
+      <article class="card">
+        <div id="supporter-list" class="supporter-wall-list">
+          <div class="empty-note">Loading supporter streaks...</div>
+        </div>
+      </article>
+    </section>
+
+    <!-- TAB 3: OVERLAY (Full 16:9 OBS Broadcast Monitor Stage, 4 Backdrops + Live Canvas + FIFO Queue + Firehose) -->
+    <section id="view-overlay" class="view-panel" role="tabpanel" aria-labelledby="nav-overlay" hidden>
+      <div class="view-header">
+        <div>
+          <h1 class="view-title">OBS Stage &amp; Live Canvas</h1>
+          <p class="view-subtitle">Preview transparent OBS Browser Sources over Dark Stream, Chroma Green, Transparent Grid, or animated Live Canvas.</p>
+        </div>
+        <div class="mode-segment" role="group" aria-label="Broadcast input source">
+          <button id="mode-live-btn" type="button" class="mode-seg-btn" data-mode="live">Live Mainnet</button>
+          <button id="mode-sim-btn" type="button" class="mode-seg-btn is-active" data-mode="sim">Simulated Studio</button>
+        </div>
+      </div>
+
+      <div class="overlay-grid">
+        <article class="card stage-card">
+          <div class="stage-toolbar">
+            <div class="segmented" role="group" aria-label="Stage backdrop">
+              <button id="bg-btn-dark" type="button" class="seg-btn is-active" data-stage-bg="dark">Dark Stream</button>
+              <button id="bg-btn-chroma" type="button" class="seg-btn" data-stage-bg="chroma">Chroma Green</button>
+              <button id="bg-btn-grid" type="button" class="seg-btn" data-stage-bg="grid">Transparent Grid</button>
+              <button id="bg-btn-live" type="button" class="seg-btn seg-btn-live" data-stage-bg="live" title="Animated 16:9 gameplay feed behind the real transparent OBS overlays">
+                <span class="live-dot" aria-hidden="true"></span><span>Live Canvas</span>
+              </button>
+            </div>
+
+            <div class="stage-toolbar-right">
+              <select id="obs-route-select" class="obs-select mono" aria-label="OBS Browser Source route">
+                <option value="/overlay/alerts">/overlay/alerts</option>
+                <option value="/overlay/goal">/overlay/goal</option>
+                <option value="/overlay/ticker">/overlay/ticker</option>
+              </select>
+              <button id="copy-obs-btn" type="button" class="btn btn-outline btn-stage-sm">
+                <span id="copy-obs-label">Copy OBS URL</span>
+              </button>
+              <button id="test-tip-btn" type="button" class="btn btn-primary btn-stage-sm">Test Verified Tip</button>
+            </div>
+          </div>
+
+          <div id="obs-monitor" class="stage-monitor">
+            <canvas id="live-canvas" class="stage-live-canvas" aria-label="Animated live gameplay feed (local Canvas 2D, zero external assets)" hidden></canvas>
+            <div id="live-feed-chip" class="live-feed-chip" hidden>
+              <span class="live-dot" aria-hidden="true"></span>
+              <span>GAME FEED · Neon Orbit Run</span>
+            </div>
+            <div id="obs-source-frame" class="obs-source-frame" hidden>
+              <span class="obs-source-tag mono">OBS Browser Source · /overlay/alerts · 1280x720 · transparent</span>
+            </div>
+            <iframe id="stage-iframe-goal" class="stage-iframe stage-iframe-goal" title="OBS Goal Bar Preview" src="/overlay/goal?embed=1&amp;mode=sim"></iframe>
+            <iframe id="stage-iframe-alerts" class="stage-iframe stage-iframe-alerts" title="OBS Alerts Preview" src="/overlay/alerts?embed=1&amp;mode=sim"></iframe>
+            <iframe id="stage-iframe-ticker" class="stage-iframe stage-iframe-ticker" title="OBS Supporter Ticker Preview" src="/overlay/ticker?embed=1&amp;mode=sim"></iframe>
+
+            <div id="panic-veil" class="panic-veil" hidden>
+              <div class="panic-veil-title">Broadcast Overlays Hidden</div>
+              <div class="panic-veil-sub">All connected OBS Browser Sources are muted. Click Restore Overlays in the header to resume.</div>
+            </div>
+          </div>
+
+          <div id="shield-drill" class="shield-drill" hidden>
+            <span class="shield-drill-label">Shield drill over live stream</span>
+            <div class="shield-drill-actions">
+              <button id="drill-dust-btn" type="button" class="btn btn-outline btn-stage-sm" data-drill-scenario="spam_wave">Dust 0.0003140 Pi x5</button>
+              <button id="drill-xss-btn" type="button" class="btn btn-outline btn-stage-sm" data-drill-scenario="xss_phishing">XSS + Phishing Memo</button>
+            </div>
+            <span id="shield-drill-result" class="shield-drill-result num" role="status" aria-live="polite">Overlay leaks: 0</span>
+          </div>
+        </article>
+
+        <aside class="dash-side-stack">
+          <article class="card">
+            <div class="card-head">
+              <h2 class="card-title">Serial FIFO Queue</h2>
+              <span id="queue-meta" class="badge badge-violet num">1 active · 5.0s</span>
+            </div>
+            <div class="queue-now-strip">
+              <span id="queue-now-playing" class="queue-now-label num">Ready</span>
+              <div class="progress" aria-hidden="true"><div id="queue-progress" class="progress-fill" style="width:20%;"></div></div>
+            </div>
+            <div class="queue-btn-row">
+              <button id="btn-skip" type="button" class="btn btn-outline queue-ctrl-btn">Skip</button>
+              <button id="btn-replay" type="button" class="btn btn-outline queue-ctrl-btn">Replay</button>
+              <button id="btn-pause" type="button" class="btn btn-outline queue-ctrl-btn"><span id="btn-pause-label">Pause</span></button>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2 class="card-title">Horizon SSE Stream</h2>
+              <button id="autostream-toggle-btn" type="button" class="filter-chip is-active" aria-pressed="true">Auto-stream: On</button>
+            </div>
+            <p id="live-stream-status" class="hint stream-status-note">Read-Only Horizon SSE · 0% Fee</p>
+            <button id="firehose-toggle-btn" type="button" class="btn btn-primary btn-block">
+              <span id="firehose-toggle-label">Subscribe Live Firehose</span>
+            </button>
+            <div class="firehose-metrics">
+              <div class="metric-tile">
+                <span id="fh-scanned" class="metric-val num">0</span>
+                <span id="fh-scanned-label" class="metric-label">Session Scanned</span>
+              </div>
+              <div class="metric-tile">
+                <span id="fh-blocked" class="metric-val metric-ok num">0</span>
+                <span class="metric-label">Dust &amp; Spam Blocked</span>
+              </div>
+            </div>
+          </article>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 4: SHIELD (5-Layer Broadcast Shield, Verified Benchmark, 6 Scenarios, Audit & Firehose Log) -->
+    <section id="view-shield" class="view-panel" role="tabpanel" aria-labelledby="nav-shield" hidden>
+      <div class="view-header">
+        <div>
+          <h1 class="view-title">Shield Telemetry &amp; Safety Lab</h1>
+          <p class="view-subtitle">5-Layer Broadcast Shield metrics, dust quarantine, phishing and XSS filtering, replay deduplication, and deterministic test scenarios.</p>
+        </div>
+        <div class="view-header-actions">
+          <span id="shield-scope-tag" class="badge badge-violet">Demo session</span>
+          <button id="sim-reset-btn" type="button" class="btn btn-outline">Reset Demo</button>
+        </div>
+      </div>
+
+      <div class="kpi-row-4">
+        <article class="card kpi-mini">
+          <span class="kpi-eyebrow">Dust ≤0.001 Pi Blocked</span>
+          <span id="kpi-dust" class="kpi-mid num">0</span>
+          <span class="hint">Quarantined with zero goal or overlay impact</span>
+        </article>
+        <article class="card kpi-mini">
+          <span class="kpi-eyebrow">Phishing &amp; URL Filtered</span>
+          <span id="kpi-phishing" class="kpi-mid num">0</span>
+          <span class="hint">Replaced with [Message Filtered] before render</span>
+        </article>
+        <article class="card kpi-mini">
+          <span class="kpi-eyebrow">XSS DOM Exposure</span>
+          <span id="kpi-xss" class="kpi-mid kpi-ok num">0%</span>
+          <span class="hint">Strict textContent rendering and CSP policy</span>
+        </article>
+        <article class="card kpi-mini">
+          <span class="kpi-eyebrow">Replay Dupes Stopped</span>
+          <span id="kpi-dupes" class="kpi-mid num">0</span>
+          <span class="hint">Idempotent (tx_hash, op_id) ledger dedupe</span>
+        </article>
+      </div>
+
+      <article id="bench-card" class="card bench-card">
+        <div class="card-head">
+          <h2 class="card-title">Verified Benchmark · bench/results.json</h2>
+          <span id="bench-measured-at" class="badge badge-neutral num">Loading...</span>
+        </div>
+        <div class="bench-grid">
+          <div class="metric-tile">
+            <span class="metric-label">SSE Alert Latency p50 / p95 / max</span>
+            <span id="bench-latency" class="metric-val-sm num">...</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">False Broadcast Exposures</span>
+            <span id="bench-exposure" class="metric-val-sm metric-ok num">...</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Exact BigInt Ledger</span>
+            <span id="bench-stroops" class="metric-val-sm num">...</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Mainnet Census Dust / Phishing</span>
+            <span id="bench-census" class="metric-val-sm num">...</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Automated Tests</span>
+            <span id="bench-tests" class="metric-val-sm metric-ok num">...</span>
+          </div>
+        </div>
+      </article>
+
+      <div class="two-col-grid">
+        <article class="card">
+          <div class="card-head">
+            <h2 class="card-title">Safety &amp; Broadcast Scenarios</h2>
+            <span class="badge badge-neutral">Isolated sandbox</span>
+          </div>
+          <p class="hint">Run deterministic broadcast tests against dust spam waves, script injection memos, duplicate reconnects, and offline silent catch-up.</p>
+          <div id="scenario-grid" class="scenario-grid"></div>
+          <div id="sim-feedback" class="sim-feedback" role="status" aria-live="polite">
+            Select any scenario to test spam quarantine, memo filtering, replay deduplication, or silent backfill.
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2 class="card-title">Quarantined &amp; Filtered Audit Log</h2>
+            <span class="badge badge-neutral">SHA-256 hashes</span>
+          </div>
+          <div id="quarantine-feed" class="feed-list">
+            <div class="empty-note">Loading safety audit records...</div>
+          </div>
+
+          <div class="card-head sub-head">
+            <h3 class="card-title">Live Mainnet Firehose Log</h3>
+            <span class="badge badge-neutral">Read-only</span>
+          </div>
+          <div id="firehose-feed" class="feed-list" aria-live="polite">
+            <div class="empty-note">Subscribe to Live Mainnet Firehose from the Overlay tab to inspect incoming ledger payments.</div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- TAB 5: SETTINGS & QR EXPORT -->
+    <section id="view-settings" class="view-panel" role="tabpanel" aria-labelledby="nav-settings" hidden>
+      <div class="view-header">
+        <div>
+          <h1 class="view-title">Stream Settings &amp; QR Export</h1>
+          <p class="view-subtitle">Configure your public Pi receive key, creator tip page profile, Broadcast Shield thresholds, and static supporter wall exports.</p>
+        </div>
+      </div>
+
+      <div class="two-col-grid">
+        <article class="card">
+          <div class="card-head">
+            <h2 class="card-title">Creator Profile &amp; Broadcast Shield</h2>
+            <span class="badge badge-verified">Zero-Secret</span>
+          </div>
+          <p class="hint">Enter only your 56-character Pi public receive key (G...). Secret keys (S...) and 12/24-word recovery phrases are blocked locally and never transmitted.</p>
+
+          <div id="settings-error" class="form-banner form-banner-error" role="alert" hidden></div>
+          <div id="settings-success" class="form-banner form-banner-success" role="status" hidden></div>
+
+          <form id="settings-form" class="field-grid">
+            <div class="field full">
+              <label class="field-label" for="input-creator-address">Creator Public Receive Address (G...)</label>
+              <input id="input-creator-address" name="creatorAddress" type="text" autocomplete="off" spellcheck="false" class="text-input mono">
+              <span class="hint">56-character uppercase Ed25519 public key verified locally.</span>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="input-creator-name">Creator Display Name</label>
+              <input id="input-creator-name" name="creatorName" type="text" maxlength="48" class="text-input" placeholder="Shown on your tip page">
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="input-creator-handle">Creator Handle</label>
+              <input id="input-creator-handle" name="creatorHandle" type="text" maxlength="31" class="text-input" placeholder="@your_handle">
+            </div>
+
+            <div class="field full">
+              <label class="field-label" for="input-creator-bio">Creator Bio (1 line)</label>
+              <input id="input-creator-bio" name="creatorBio" type="text" maxlength="120" class="text-input" placeholder="Short note shown on your public tip page">
+            </div>
+
+            <div class="field full">
+              <label class="field-label" for="input-campaign-title">Campaign Goal Title</label>
+              <input id="input-campaign-title" name="campaignTitle" type="text" maxlength="80" class="text-input">
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="input-preset-amounts">Tip Presets (Pi, comma-separated)</label>
+              <input id="input-preset-amounts" name="presetAmountsPi" type="text" class="text-input mono" placeholder="1, 5, 12.5, 50">
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="input-goal-target">Goal Target (Pi)</label>
+              <input id="input-goal-target" name="goalTargetPi" type="text" class="text-input mono">
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="input-min-alert">Popup Min Threshold (Pi)</label>
+              <input id="input-min-alert" name="minAlertPi" type="text" class="text-input mono">
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="input-dust">Dust Quarantine (Pi)</label>
+              <input id="input-dust" name="dustQuarantinePi" type="text" class="text-input mono">
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="input-duration">Alert Duration (ms)</label>
+              <input id="input-duration" name="alertDurationMs" type="number" class="text-input mono">
+            </div>
+
+            <div class="field full">
+              <label class="field-label" for="input-banned-words">Custom Banned Words (comma-separated)</label>
+              <input id="input-banned-words" name="bannedWords" type="text" class="text-input mono">
+            </div>
+
+            <div class="field full form-actions">
+              <button type="submit" class="btn btn-primary btn-block">Save Settings</button>
+            </div>
+          </form>
+        </article>
+
+        <div class="dash-side-stack">
+          <article class="card">
+            <div class="card-head">
+              <h2 class="card-title">Creator Receive QR</h2>
+              <span class="badge badge-neutral">Non-custodial</span>
+            </div>
+            <div class="qr-export-box">
+              <div id="export-qr-box" class="qr-pad" aria-label="Scannable Pi public receive QR code">
+                <img id="receive-qr-img" class="qr-img" src="/api/qr.svg?mode=sim" alt="Pi Receive Address QR Code">
+              </div>
+              <div class="qr-meta">
+                <span id="qr-scope-label" class="kpi-eyebrow">Demo Public Receive Address</span>
+                <span id="receive-address-text" class="qr-address-full mono">Loading public address...</span>
+                <button id="copy-addr-btn" type="button" class="btn btn-outline">
+                  <span id="copy-addr-label">Copy Address</span>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2 class="card-title">OBS Sources &amp; Static Exports</h2>
+              <span class="badge badge-verified">Zero CDN</span>
+            </div>
+            <div class="obs-route-list">
+              <div class="obs-route-row">
+                <div>
+                  <div class="obs-route-name">Tip Alerts Overlay</div>
+                  <div class="obs-route-path mono">/overlay/alerts (1920x1080)</div>
+                </div>
+                <button type="button" class="btn btn-outline" data-copy-route="/overlay/alerts">Copy URL</button>
+              </div>
+              <div class="obs-route-row">
+                <div>
+                  <div class="obs-route-name">Campaign Goal Bar</div>
+                  <div class="obs-route-path mono">/overlay/goal (520x110)</div>
+                </div>
+                <button type="button" class="btn btn-outline" data-copy-route="/overlay/goal">Copy URL</button>
+              </div>
+              <div class="obs-route-row">
+                <div>
+                  <div class="obs-route-name">Supporter Ticker Strip</div>
+                  <div class="obs-route-path mono">/overlay/ticker (1280x72)</div>
+                </div>
+                <button type="button" class="btn btn-outline" data-copy-route="/overlay/ticker">Copy URL</button>
+              </div>
+            </div>
+
+            <div class="export-btn-row">
+              <a id="export-html-link" class="btn btn-outline" href="/api/export/supporters.html?mode=sim&amp;download=1">Export supporters.html</a>
+              <a id="export-svg-link" class="btn btn-outline" href="/api/export/supporters-badge.svg?mode=sim&amp;download=1">Export supporters-badge.svg</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="dash-footer">
+    <span>PatronWall v1.3.0 · OBS Broadcast Studio · Zero-Secret · 0% Platform Fee</span>
+    <span class="dash-footer-links">
+      <a href="/">Tip page</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+    </span>
+  </footer>
+
+  <!-- Mobile Bottom Navigation Bar (44px+ touch targets) -->
+  <nav class="mobile-bottom-nav" aria-label="Dashboard navigation">
+    <button type="button" class="mobile-nav-btn is-active" data-view="home" aria-current="page">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/></svg>
+      <span>Home</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-view="tips">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+      <span>Tips</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-view="overlay">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+      <span>Overlay</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-view="settings">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Settings</span>
+    </button>
+  </nav>
+
+  <script src="/live-canvas.js"></script>
+  <script src="/studio.js"></script>
+</body>
+</html>

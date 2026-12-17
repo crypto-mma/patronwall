@@ -2,7 +2,7 @@
 
 **Voluntary Pi-only creator tips for OBS Studio: 0% platform fee, read-only Pi Mainnet verification, zero seed or key custody.**
 
-Live preview: [patronwall-preview.onrender.com](https://patronwall-preview.onrender.com) (add `?stage=live` to open the animated Live Canvas) · Image: `ghcr.io/crypto-mma/patronwall:v1.3.0` (linux/amd64 + linux/arm64) · License: MIT
+Live preview: [patronwall-preview.onrender.com](https://patronwall-preview.onrender.com) (public tip page at `/`, creator dashboard at `/dashboard`, animated Live Canvas at `/dashboard?stage=live`) · Image: `ghcr.io/crypto-mma/patronwall:v1.3.0` (linux/amd64 + linux/arm64) · License: MIT
 
 ## Judge Quick Check (keyless, no `npm install`)
 
@@ -20,7 +20,7 @@ make submit-check   # submission.yaml, logged-out HTTP 200s, GHCR multi-arch man
 | Mainnet Listing Guidelines | [`solohost/docker-compose.yml`](solohost/docker-compose.yml) pins `ghcr.io/crypto-mma/patronwall:v1.3.0`, loopback Slot 3 port `18440`, named volume; [`solohost/config_options.yml`](solohost/config_options.yml); SoloHost `validate_api.py` and `--preview-env` return `Result: OK`; [`PRIVACY.md`](PRIVACY.md), [`TERMS.md`](TERMS.md), `/privacy`, `/terms`; `make lint-hygiene` gate. |
 | Pi Utility & Community Need | 0% platform fee (table below). Live census of `1,000` Mainnet operations: `1.02%` dust `<= 0.001 Pi`, `0%` phishing/URL memos, which the Shield keeps off stream. [`src/domain/shield.mjs`](src/domain/shield.mjs), [`src/domain/stroops.mjs`](src/domain/stroops.mjs). |
 | Technical Completeness & Innovation | Native Horizon SSE with `Last-Event-ID` + silent REST backfill ([`src/horizon/client.mjs`](src/horizon/client.mjs)), `UNIQUE(tx_hash, op_id)` idempotency ([`src/storage/db.mjs`](src/storage/db.mjs)), `0 / 150` false exposures, SSE alert latency p95 `1.526ms`, `48/48` tests ([`bench/results.json`](bench/results.json)). |
-| UI/UX & Accessibility | 16:9 OBS stage with 4 backdrops incl. animated Live Canvas, real transparent `/overlay/alerts`, 1-click Panic Hide, ARIA tabs and live regions, 0px horizontal overflow at 1440x900 and 390x844 ([`public/index.html`](public/index.html), [`test/v130-live-canvas.test.mjs`](test/v130-live-canvas.test.mjs)). |
+| UI/UX & Accessibility | Tip-first public page (`/`) with 3-state Pi Horizon receipt, light Creator Dashboard (`/dashboard`) with 16:9 OBS stage + 4 backdrops incl. animated Live Canvas, real transparent `/overlay/alerts`, 1-click Panic Hide, ARIA tabs and live regions, 0px horizontal overflow at 1440x900 and 390x844 ([`public/tip.html`](public/tip.html), [`public/dashboard.html`](public/dashboard.html), [`test/v130-live-canvas.test.mjs`](test/v130-live-canvas.test.mjs)). |
 | Long-Term Mainnet Utility | Persistent SQLite cursors and supporter ledger, rolling 30-day streak tiers, zero-CDN `supporters.html` + badge export ([`src/domain/streaks.mjs`](src/domain/streaks.mjs), [`src/export/static-kit.mjs`](src/export/static-kit.mjs)), multi-arch image for Pi Desktop on x86 and ARM. |
 | Originality | OBS-first Pi tip studio: 5-Layer Broadcast Shield + serial FIFO alert queue + Panic Hide kill-switch + real ISO/IEC 18004 SVG receive QR ([`src/qr/svg-qr.mjs`](src/qr/svg-qr.mjs)), all local with zero external CDNs. |
 
@@ -101,8 +101,9 @@ Machine-readable source of truth: [`bench/results.json`](bench/results.json) (re
 ```bash
 cp .env.example .env
 npm start
-# Studio:              http://127.0.0.1:8080/
-# Studio, Live Canvas: http://127.0.0.1:8080/?stage=live
+# Public Tip Page:     http://127.0.0.1:8080/
+# Creator Dashboard:   http://127.0.0.1:8080/dashboard
+# Live Canvas Stage:   http://127.0.0.1:8080/dashboard?stage=live
 # OBS Alert Overlay:   http://127.0.0.1:8080/overlay/alerts
 # OBS Goal Bar:        http://127.0.0.1:8080/overlay/goal
 # OBS Ticker Strip:    http://127.0.0.1:8080/overlay/ticker

@@ -1,6 +1,6 @@
 /**
- * PatronWall v1.3.0 Studio Client Controller (Stitch OBS Broadcast Control Room).
- * 100% textContent and safe DOM creation APIs (ZERO unsafe DOM sinks).
+ * PatronWall v4 Creator Dashboard Controller (Pi Violet Clean).
+ * 100% textContent and safe DOM creation APIs (ZERO unsafe DOM sinks, ZERO external CDNs).
  */
 (function () {
   'use strict';
@@ -8,8 +8,9 @@
   const AUTO_STREAM_INTERVAL_MS = 5200;
 
   const state = {
-    activeMode: 'sim', // 'sim' (Simulated Tip Studio on load) | 'live' (Live Mainnet Firehose)
-    activeView: 'control-room', // 'control-room' | 'safety' | 'streak-wall' | 'qr-export'
+    activeMode: 'sim', // 'sim' (Simulated Studio on preview) | 'live' (Live Mainnet)
+    activeView: 'home', // 'home' | 'tips' | 'overlay' | 'shield' | 'settings'
+    historyFilter: 'all', // 'all' | 'verified' | 'silent' | 'filtered'
     stageBg: 'dark',
     autoStream: true,
     autoStreamTimer: null,
@@ -19,26 +20,64 @@
     firehoseSnapshot: null,
     activeEs: null,
     renderedQrKey: '',
+    settingsHydrated: false,
   };
 
   const els = {
     navTabs: Array.from(document.querySelectorAll('[data-view]')),
     brandLink: document.getElementById('brand-home-link'),
-    viewControlRoom: document.getElementById('view-control-room'),
-    viewSafety: document.getElementById('view-safety'),
-    viewStreakWall: document.getElementById('view-streak-wall'),
-    viewQrExport: document.getElementById('view-qr-export'),
+    viewHome: document.getElementById('view-home'),
+    viewTips: document.getElementById('view-tips'),
+    viewOverlay: document.getElementById('view-overlay'),
+    viewShield: document.getElementById('view-shield'),
+    viewSettings: document.getElementById('view-settings'),
 
     degradedBanner: document.getElementById('degraded-banner'),
     degradedDetail: document.getElementById('degraded-detail'),
 
-    headerStatusDot: document.getElementById('header-status-dot'),
-    headerStatusLabel: document.getElementById('header-status-label'),
-
+    openSettingsBtn: document.getElementById('open-settings-btn'),
+    onAirBtnLabel: document.getElementById('on-air-btn-label'),
+    onAirLabel: document.getElementById('on-air-label'),
     panicHideBtn: document.getElementById('panic-hide-btn'),
     panicHideLabel: document.getElementById('panic-hide-label'),
     panicVeil: document.getElementById('panic-veil'),
 
+    // Home KPIs & Settlement history
+    homeRaisedVal: document.getElementById('home-raised-val'),
+    homeRaisedSub: document.getElementById('home-raised-sub'),
+    homeGoalLabel: document.getElementById('home-goal-label'),
+    homeGoalPct: document.getElementById('home-goal-pct'),
+    homeGoalFill: document.getElementById('home-goal-fill'),
+    homeSupportersVal: document.getElementById('home-supporters-val'),
+    homeSupportersSub: document.getElementById('home-supporters-sub'),
+    homeStreakBadge: document.getElementById('home-streak-badge'),
+    homeShieldVal: document.getElementById('home-shield-val'),
+    homeShieldSub: document.getElementById('home-shield-sub'),
+    gotoSafetyBtn: document.getElementById('goto-safety-btn'),
+    gotoStreakBtn: document.getElementById('goto-streak-btn'),
+    openOverlayTabBtn: document.getElementById('open-overlay-tab-btn'),
+    mobileSeeAllBtn: document.getElementById('mobile-see-all-btn'),
+
+    filterChips: Array.from(document.querySelectorAll('[data-history-filter]')),
+    settlementTbody: document.getElementById('settlement-tbody'),
+    mobileRecentList: document.getElementById('mobile-recent-list'),
+    settlementCount: document.getElementById('settlement-count'),
+    homeExportHtmlLink: document.getElementById('home-export-html-link'),
+
+    // Home Add to OBS & Alert Queue
+    miniObsAmount: document.getElementById('mini-obs-amount'),
+    miniObsSender: document.getElementById('mini-obs-sender'),
+    homeObsUrlText: document.getElementById('home-obs-url-text'),
+    homeTestAlertBtn: document.getElementById('home-test-alert-btn'),
+    homeQueueMeta: document.getElementById('home-queue-meta'),
+    homeQueueNow: document.getElementById('home-queue-now'),
+    homeQueueProgress: document.getElementById('home-queue-progress'),
+    homeBtnSkip: document.getElementById('home-btn-skip'),
+    homeBtnReplay: document.getElementById('home-btn-replay'),
+    homeBtnPause: document.getElementById('home-btn-pause'),
+    homeBtnPauseLabel: document.getElementById('home-btn-pause-label'),
+
+    // Overlay stage controls
     obsMonitor: document.getElementById('obs-monitor'),
     liveCanvas: document.getElementById('live-canvas'),
     liveFeedChip: document.getElementById('live-feed-chip'),
@@ -68,7 +107,6 @@
     modeLiveBtn: document.getElementById('mode-live-btn'),
     modeSimBtn: document.getElementById('mode-sim-btn'),
     autostreamToggleBtn: document.getElementById('autostream-toggle-btn'),
-    liveStreamDot: document.getElementById('live-stream-dot'),
     liveStreamStatus: document.getElementById('live-stream-status'),
     firehoseToggleBtn: document.getElementById('firehose-toggle-btn'),
     firehoseToggleLabel: document.getElementById('firehose-toggle-label'),
@@ -76,21 +114,6 @@
     fhScannedLabel: document.getElementById('fh-scanned-label'),
     fhBlocked: document.getElementById('fh-blocked'),
     firehoseFeed: document.getElementById('firehose-feed'),
-
-    // Bottom 3-Panel Studio Telemetry Row (Control Room)
-    gotoSafetyBtn: document.getElementById('goto-safety-btn'),
-    gotoStreakBtn: document.getElementById('goto-streak-btn'),
-    homeKpiDust: document.getElementById('home-kpi-dust'),
-    homeKpiPhishing: document.getElementById('home-kpi-phishing'),
-    homeKpiXss: document.getElementById('home-kpi-xss'),
-    homeKpiDupes: document.getElementById('home-kpi-dupes'),
-    homeStreakList: document.getElementById('home-streak-list'),
-    homeQrBox: document.getElementById('home-qr-box'),
-    homeReceiveQrImg: document.getElementById('home-receive-qr-img'),
-    homeQrScopeLabel: document.getElementById('home-qr-scope-label'),
-    homeReceiveAddress: document.getElementById('home-receive-address'),
-    homeCopyAddrBtn: document.getElementById('home-copy-addr-btn'),
-    homeCopyAddrLabel: document.getElementById('home-copy-addr-label'),
 
     // Shield Telemetry full tab
     scenarioGrid: document.getElementById('scenario-grid'),
@@ -111,11 +134,11 @@
     benchCensus: document.getElementById('bench-census'),
     benchTests: document.getElementById('bench-tests'),
 
-    // Streak Wall full tab
+    // Tips / Streak Wall tab
     wallSummaryPill: document.getElementById('wall-summary-pill'),
     supporterList: document.getElementById('supporter-list'),
 
-    // QR Export full tab
+    // Settings & QR Export tab
     exportQrBox: document.getElementById('export-qr-box'),
     receiveQrImg: document.getElementById('receive-qr-img'),
     qrScopeLabel: document.getElementById('qr-scope-label'),
@@ -125,19 +148,15 @@
     exportHtmlLink: document.getElementById('export-html-link'),
     exportSvgLink: document.getElementById('export-svg-link'),
 
-    // Stream Settings modal
-    openSettingsBtn: document.getElementById('open-settings-btn'),
-    onAirBtnLabel: document.getElementById('on-air-btn-label'),
-    onAirChip: document.getElementById('on-air-chip'),
-    onAirLabel: document.getElementById('on-air-label'),
-    closeSettingsBtn: document.getElementById('close-settings-btn'),
-    cancelSettingsBtn: document.getElementById('cancel-settings-btn'),
-    settingsModal: document.getElementById('settings-modal'),
     settingsForm: document.getElementById('settings-form'),
     settingsError: document.getElementById('settings-error'),
     settingsSuccess: document.getElementById('settings-success'),
     inCreator: document.getElementById('input-creator-address'),
+    inCreatorName: document.getElementById('input-creator-name'),
+    inCreatorHandle: document.getElementById('input-creator-handle'),
+    inCreatorBio: document.getElementById('input-creator-bio'),
     inTitle: document.getElementById('input-campaign-title'),
+    inPresets: document.getElementById('input-preset-amounts'),
     inGoal: document.getElementById('input-goal-target'),
     inMinAlert: document.getElementById('input-min-alert'),
     inDust: document.getElementById('input-dust'),
@@ -172,9 +191,46 @@
     }
   }
 
-  function shortenKeyForCard(addr) {
-    if (!addr || addr.length < 24) return addr || '';
-    return `${addr.slice(0, 6)}...${addr.slice(-16)}`;
+  function formatShortTime(isoStr) {
+    if (!isoStr) return '--:--';
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return '--:--';
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    return `${hh}:${mm}`;
+  }
+
+  function shortenHash(hash) {
+    const h = String(hash || '');
+    if (h.length <= 12) return h || '-';
+    return `${h.slice(0, 6)}...${h.slice(-4)}`;
+  }
+
+  function initialLetter(label) {
+    const clean = String(label || '').replace(/^@/, '').trim();
+    return clean ? Array.from(clean)[0].toUpperCase() : 'P';
+  }
+
+  function createVerifiedSvg() {
+    if (typeof document.createElementNS !== 'function') return document.createElement('span');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2.4');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('class', 'verified-tick');
+    svg.setAttribute('aria-hidden', 'true');
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    c.setAttribute('cx', '12');
+    c.setAttribute('cy', '12');
+    c.setAttribute('r', '9');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    p.setAttribute('points', '8.5 12.5 11 15 15.5 9.5');
+    svg.appendChild(c);
+    svg.appendChild(p);
+    return svg;
   }
 
   async function apiPost(url, payload) {
@@ -219,14 +275,15 @@
   }
 
   function switchView(viewId) {
-    const valid = ['control-room', 'safety', 'streak-wall', 'qr-export'];
-    state.activeView = valid.includes(viewId) ? viewId : 'control-room';
+    const valid = ['home', 'tips', 'overlay', 'shield', 'settings'];
+    state.activeView = valid.includes(viewId) ? viewId : 'home';
 
     const viewMap = {
-      'control-room': els.viewControlRoom,
-      safety: els.viewSafety,
-      'streak-wall': els.viewStreakWall,
-      'qr-export': els.viewQrExport,
+      home: els.viewHome,
+      tips: els.viewTips,
+      overlay: els.viewOverlay,
+      shield: els.viewShield,
+      settings: els.viewSettings,
     };
 
     Object.entries(viewMap).forEach(([key, panel]) => {
@@ -236,8 +293,194 @@
     els.navTabs.forEach((tab) => {
       const active = tab.dataset.view === state.activeView;
       tab.classList.toggle('is-active', active);
-      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      if (tab.getAttribute && tab.getAttribute('role') === 'tab') {
+        tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      } else {
+        tab.setAttribute('aria-current', active ? 'page' : 'false');
+      }
     });
+
+    if (state.activeView === 'settings') {
+      hydrateSettingsForm();
+    }
+  }
+
+  function renderHomeKpis(snap) {
+    if (!snap) return;
+    const wall = snap.wall || {};
+    const goal = snap.goal || {};
+    const shield = snap.shield || {};
+    const supporters = Array.isArray(wall.supporters) ? wall.supporters : [];
+    const activeCount = Number(wall.active30dSupporters || 0);
+    const goldStreaks = supporters.filter((s) => s.tier === 'GOLD' || Number(s.streakCount || 0) >= 2).length;
+    const dustCount = Number(shield.dustQuarantined || 0);
+    const phishCount = Number(shield.phishingUrlBlocked || 0);
+    const pct = Math.min(100, Math.max(0, Number(goal.clampedPercent || 0)));
+
+    if (els.homeRaisedVal) els.homeRaisedVal.textContent = `${wall.totalRolling30dPi || '0.00'} Pi`;
+    if (els.homeRaisedSub) {
+      els.homeRaisedSub.textContent = `${activeCount} supporter${activeCount === 1 ? '' : 's'} · 0% platform fee`;
+    }
+    if (els.homeGoalLabel) {
+      els.homeGoalLabel.textContent = `${goal.currentPi || '0.00'} / ${goal.targetPi || '0.00'} Pi goal`;
+    }
+    if (els.homeGoalPct) els.homeGoalPct.textContent = `${Math.round(pct)}%`;
+    if (els.homeGoalFill) els.homeGoalFill.style.width = `${pct}%`;
+
+    if (els.homeSupportersVal) els.homeSupportersVal.textContent = String(activeCount);
+    if (els.homeSupportersSub) {
+      els.homeSupportersSub.textContent =
+        goldStreaks > 0 ? `${goldStreaks} active renewal streak${goldStreaks === 1 ? '' : 's'}` : '30-day rolling supporters';
+    }
+    if (els.homeStreakBadge) {
+      els.homeStreakBadge.textContent = goldStreaks > 0 ? 'Active streak' : 'View streak wall';
+    }
+
+    if (els.homeShieldVal) els.homeShieldVal.textContent = String(dustCount + phishCount);
+    if (els.homeShieldSub) els.homeShieldSub.textContent = `${dustCount} dust · ${phishCount} phishing links`;
+
+    if (els.homeExportHtmlLink) {
+      els.homeExportHtmlLink.href = `/api/export/supporters.html?mode=${encodeURIComponent(snap.mode)}&download=1`;
+    }
+    if (els.homeObsUrlText) {
+      els.homeObsUrlText.textContent = snap.mode === 'sim' ? '/overlay/alerts?mode=sim' : '/overlay/alerts';
+    }
+  }
+
+  function classifySettlement(ev) {
+    if (ev.status === 'quarantined_spam' || ev.alertState === 'QUARANTINED_SPAM') {
+      return { bucket: 'filtered', label: 'Dust quarantined', cls: 'badge badge-danger' };
+    }
+    if (ev.memoFiltered) {
+      return { bucket: 'filtered', label: 'Memo filtered', cls: 'badge badge-pending' };
+    }
+    if (ev.alertState === 'BACKFILLED_SILENT') {
+      return { bucket: 'silent', label: 'Silent backfill', cls: 'badge badge-neutral' };
+    }
+    if (ev.alertState === 'BELOW_ALERT_THRESHOLD') {
+      return { bucket: 'silent', label: 'Below min', cls: 'badge badge-neutral' };
+    }
+    return { bucket: 'verified', label: 'Verified', cls: 'badge badge-verified' };
+  }
+
+  function renderSettlementHistory(snap) {
+    if (!snap) return;
+    const allEvents = Array.isArray(snap.recentEvents) ? snap.recentEvents : [];
+    const filtered = allEvents.filter((ev) => {
+      if (state.historyFilter === 'all') return true;
+      return classifySettlement(ev).bucket === state.historyFilter;
+    });
+
+    if (els.settlementCount) {
+      els.settlementCount.textContent = `Showing ${filtered.length} recent settlement${filtered.length === 1 ? '' : 's'}`;
+    }
+
+    if (els.settlementTbody) {
+      clearChildren(els.settlementTbody);
+      if (filtered.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 6;
+        td.className = 'empty-cell';
+        td.textContent = 'No matching settlements in this scope yet.';
+        tr.appendChild(td);
+        els.settlementTbody.appendChild(tr);
+      } else {
+        filtered.slice(0, 6).forEach((ev) => {
+          const info = classifySettlement(ev);
+          const tr = document.createElement('tr');
+
+          const tdTime = document.createElement('td');
+          tdTime.className = 'cell-time num';
+          tdTime.textContent = formatShortTime(ev.createdAt);
+
+          const tdSup = document.createElement('td');
+          tdSup.className = 'cell-supporter';
+          tdSup.textContent = ev.senderHandle || ev.shortFrom || '-';
+
+          const tdAmt = document.createElement('td');
+          tdAmt.className = 'cell-amount num';
+          tdAmt.textContent = `${ev.amountPi} Pi`;
+
+          const tdMsg = document.createElement('td');
+          tdMsg.className = ev.memoFiltered ? 'cell-message is-filtered' : 'cell-message';
+          tdMsg.textContent = ev.displayMemo || 'No message';
+
+          const tdTx = document.createElement('td');
+          tdTx.className = 'cell-tx mono';
+          const txLink = document.createElement('a');
+          txLink.className = 'tx-link';
+          txLink.href = `/?tx=${encodeURIComponent(ev.txHash)}&mode=${encodeURIComponent(snap.mode)}`;
+          txLink.textContent = shortenHash(ev.txHash);
+          txLink.title = ev.txHash;
+          tdTx.appendChild(txLink);
+
+          const tdStatus = document.createElement('td');
+          tdStatus.className = 'col-status';
+          const badge = document.createElement('span');
+          badge.className = info.cls;
+          badge.textContent = info.label;
+          tdStatus.appendChild(badge);
+
+          tr.appendChild(tdTime);
+          tr.appendChild(tdSup);
+          tr.appendChild(tdAmt);
+          tr.appendChild(tdMsg);
+          tr.appendChild(tdTx);
+          tr.appendChild(tdStatus);
+          els.settlementTbody.appendChild(tr);
+        });
+      }
+    }
+
+    // Mobile recent tips list (4 rows)
+    if (els.mobileRecentList) {
+      clearChildren(els.mobileRecentList);
+      const mobileRows = allEvents.filter((ev) => ev.status === 'verified').slice(0, 4);
+      if (mobileRows.length === 0) {
+        const li = document.createElement('li');
+        li.className = 'empty-note';
+        li.textContent = 'No verified tips recorded yet.';
+        els.mobileRecentList.appendChild(li);
+      } else {
+        mobileRows.forEach((ev) => {
+          const li = document.createElement('li');
+          li.className = 'mobile-recent-row';
+
+          const label = ev.senderHandle || ev.shortFrom || 'Supporter';
+          const av = document.createElement('span');
+          av.className = 'avatar';
+          av.setAttribute('aria-hidden', 'true');
+          av.textContent = initialLetter(label);
+
+          const main = document.createElement('div');
+          main.className = 'mobile-recent-main';
+
+          const top = document.createElement('div');
+          top.className = 'mobile-recent-top';
+          const nameSpan = document.createElement('span');
+          nameSpan.textContent = label;
+          top.appendChild(nameSpan);
+          top.appendChild(createVerifiedSvg());
+
+          const msg = document.createElement('p');
+          msg.className = 'mobile-recent-msg';
+          msg.textContent = ev.displayMemo || 'Verified Pi tip';
+
+          main.appendChild(top);
+          main.appendChild(msg);
+
+          const amt = document.createElement('span');
+          amt.className = 'mobile-recent-amt num';
+          amt.textContent = `${ev.amountPi} Pi`;
+
+          li.appendChild(av);
+          li.appendChild(main);
+          li.appendChild(amt);
+          els.mobileRecentList.appendChild(li);
+        });
+      }
+    }
   }
 
   function renderModeAndStatus(snap) {
@@ -263,30 +506,15 @@
       els.modeSimBtn.classList.toggle('is-active', isSim);
       els.modeSimBtn.setAttribute('aria-pressed', isSim ? 'true' : 'false');
     }
-
     if (els.autostreamToggleBtn) {
       els.autostreamToggleBtn.hidden = !isSim;
     }
 
     const fhActive = Boolean(fh && (fh.status === 'LIVE' || fh.status === 'CONNECTING' || fh.status === 'DEGRADED'));
-    const liveConnected = h.status === 'LIVE' || (fh && fh.status === 'LIVE');
-
-    if (els.headerStatusDot) {
-      els.headerStatusDot.classList.toggle('is-idle', !isSim && !liveConnected);
-    }
-    if (els.headerStatusLabel) {
-      els.headerStatusLabel.textContent = 'HORIZON MAINNET · ZERO-SECRET';
-    }
-
-    if (els.liveStreamDot) {
-      els.liveStreamDot.classList.toggle('is-idle', !isSim && !fhActive && h.status !== 'LIVE');
-    }
-
     if (els.liveStreamStatus && !fhActive) {
       els.liveStreamStatus.textContent = 'Read-Only Horizon SSE · 0% Fee';
     }
 
-    // Populate the 2 sidecar metric boxes with real firehose metrics when active, or real session shield/event metrics in sim mode
     if (!fhActive) {
       const shield = snap?.shield || {};
       const recentCount = Array.isArray(snap?.recentEvents) ? snap.recentEvents.length : 0;
@@ -314,41 +542,44 @@
     const hidden = Boolean(q.panicHidden);
     const activeCount = q.current ? 1 : 0;
 
-    if (els.queueMeta) {
-      if (hidden) {
-        els.queueMeta.textContent = `HIDDEN · ${durSec}s`;
-      } else if (paused) {
-        els.queueMeta.textContent = `PAUSED · ${durSec}s`;
-      } else if (q.queuedCount > 0) {
-        els.queueMeta.textContent = `${activeCount} ACTIVE (+${q.queuedCount}) · ${durSec}s`;
-      } else {
-        els.queueMeta.textContent = `${activeCount} ACTIVE · ${durSec}s`;
-      }
-    }
+    let metaText;
+    if (hidden) metaText = `Hidden · ${durSec}s`;
+    else if (paused) metaText = `Paused · ${durSec}s`;
+    else if (q.queuedCount > 0) metaText = `${activeCount} active (+${q.queuedCount}) · ${durSec}s`;
+    else metaText = `${activeCount} active · ${durSec}s`;
 
+    if (els.queueMeta) els.queueMeta.textContent = metaText;
+    if (els.homeQueueMeta) els.homeQueueMeta.textContent = metaText;
+
+    let nowText;
+    let pctWidth;
     if (q.current) {
       const who = q.current.senderHandle || q.current.shortFrom || 'Supporter';
-      if (els.queueNowPlaying) {
-        els.queueNowPlaying.textContent = `On Air: ${who} · +${q.current.amountPi} Pi`;
-      }
+      nowText = `On air: ${who} · +${q.current.amountPi} Pi`;
       const pct = Math.min(100, Math.round(((q.elapsedMs || 0) / (q.durationMs || 5000)) * 100));
-      if (els.queueProgress) {
-        els.queueProgress.style.width = `${Math.max(22, pct)}%`;
-      }
+      pctWidth = `${Math.max(22, pct)}%`;
+      if (els.miniObsAmount) els.miniObsAmount.textContent = `+${q.current.amountPi} Pi`;
+      if (els.miniObsSender) els.miniObsSender.textContent = who;
     } else if (currentMode() === 'sim') {
-      if (els.queueNowPlaying) els.queueNowPlaying.textContent = 'Ready · Next verified tip incoming';
-      if (els.queueProgress) els.queueProgress.style.width = '18%';
+      nowText = 'Ready · Next verified tip incoming';
+      pctWidth = '18%';
     } else {
-      if (els.queueNowPlaying) els.queueNowPlaying.textContent = 'Listening for incoming Mainnet tips';
-      if (els.queueProgress) els.queueProgress.style.width = '8%';
+      nowText = 'Listening for incoming Mainnet tips';
+      pctWidth = '8%';
+      if (els.miniObsAmount) els.miniObsAmount.textContent = 'Listening';
+      if (els.miniObsSender) els.miniObsSender.textContent = 'Pi Mainnet Horizon';
     }
 
-    if (els.btnPauseLabel) {
-      els.btnPauseLabel.textContent = paused ? 'Resume' : 'Pause Queue';
-    }
-    if (els.panicVeil) {
-      els.panicVeil.hidden = !hidden;
-    }
+    if (els.queueNowPlaying) els.queueNowPlaying.textContent = nowText;
+    if (els.homeQueueNow) els.homeQueueNow.textContent = nowText;
+    if (els.queueProgress) els.queueProgress.style.width = pctWidth;
+    if (els.homeQueueProgress) els.homeQueueProgress.style.width = pctWidth;
+
+    const pauseLabel = paused ? 'Resume' : 'Pause';
+    if (els.btnPauseLabel) els.btnPauseLabel.textContent = pauseLabel;
+    if (els.homeBtnPauseLabel) els.homeBtnPauseLabel.textContent = pauseLabel;
+
+    if (els.panicVeil) els.panicVeil.hidden = !hidden;
     if (els.panicHideBtn) {
       els.panicHideBtn.classList.toggle('is-active', hidden);
       els.panicHideBtn.setAttribute('aria-pressed', hidden ? 'true' : 'false');
@@ -359,20 +590,16 @@
     renderOnAirState(!hidden);
   }
 
-  // Header badge and header button always share one on-air state:
+  // Header chip and action share one on-air state:
   // overlays visible = ON AIR + "On Air Active"; Panic Hide engaged = STANDBY + "Go On Air".
   function renderOnAirState(onAir) {
     const flag = onAir ? 'true' : 'false';
-    if (els.onAirChip) {
-      els.onAirChip.dataset.onAir = flag;
-      els.onAirChip.classList.toggle('is-standby', !onAir);
-    }
     if (els.onAirLabel) {
       els.onAirLabel.textContent = onAir ? 'ON AIR' : 'STANDBY';
     }
     if (els.openSettingsBtn) {
       els.openSettingsBtn.dataset.onAir = flag;
-      els.openSettingsBtn.classList.toggle('is-on-air', onAir);
+      els.openSettingsBtn.classList.toggle('is-standby', !onAir);
       els.openSettingsBtn.setAttribute('aria-pressed', flag);
       els.openSettingsBtn.title = onAir ? 'Live: open Stream Settings' : 'Standby: restore overlays and go on air';
     }
@@ -386,7 +613,7 @@
       queueAction('panic_off');
       return;
     }
-    openSettingsModal();
+    switchView('settings');
   }
 
   function renderFirehose(fh) {
@@ -398,15 +625,16 @@
       els.firehoseToggleLabel.textContent = active ? 'Stop Live Firehose' : 'Subscribe Live Firehose';
     }
     if (els.liveStreamStatus) {
-      els.liveStreamStatus.textContent = fh.status === 'LIVE'
-        ? `Horizon SSE Live${fh.lastLedger > 0 ? ` · Ledger ${fh.lastLedger}` : ''}`
-        : active
-          ? 'Connecting to Pi Mainnet Horizon SSE...'
-          : 'Read-Only Horizon SSE · 0% Fee';
+      els.liveStreamStatus.textContent =
+        fh.status === 'LIVE'
+          ? `Horizon SSE Live${fh.lastLedger > 0 ? ` · Ledger ${fh.lastLedger}` : ''}`
+          : active
+            ? 'Connecting to Pi Mainnet Horizon SSE...'
+            : 'Read-Only Horizon SSE · 0% Fee';
     }
     if (els.firehoseToggleBtn) {
       els.firehoseToggleBtn.classList.toggle('btn-primary', !active);
-      els.firehoseToggleBtn.classList.toggle('btn-surface', active);
+      els.firehoseToggleBtn.classList.toggle('btn-outline', active);
     }
 
     if (active) {
@@ -425,7 +653,7 @@
       empty.className = 'empty-note';
       empty.textContent = active
         ? 'Connected to Pi Mainnet. Waiting for the next ledger payments...'
-        : 'Subscribe to Live Mainnet Firehose from Control Room to inspect incoming ledger payments.';
+        : 'Subscribe to Live Mainnet Firehose from the Overlay tab to inspect incoming ledger payments.';
       els.firehoseFeed.appendChild(empty);
       return;
     }
@@ -438,7 +666,7 @@
       main.className = 'feed-main';
 
       const primary = document.createElement('span');
-      primary.className = 'feed-primary tabular-nums';
+      primary.className = 'feed-primary num';
       const piVal = formatStroopsText(item.amountStroops);
       const memoPart = item.rawMemoPreview ? ` · ${item.rawMemoPreview}` : '';
       primary.textContent = `${piVal} Pi${memoPart}`;
@@ -446,10 +674,10 @@
 
       const badge = document.createElement('span');
       if (item.status === 'quarantined_spam' || item.memoFiltered) {
-        badge.className = 'badge-tag tag-red';
+        badge.className = 'badge badge-danger';
         badge.textContent = 'Filtered';
       } else {
-        badge.className = 'badge-tag tag-neutral';
+        badge.className = 'badge badge-verified';
         badge.textContent = 'Verified';
       }
 
@@ -462,20 +690,10 @@
   function renderShieldTelemetry(snap) {
     if (!snap || !snap.shield) return;
     const s = snap.shield;
-    const dustStr = String(s.dustQuarantined || 0);
-    const phishStr = String(s.phishingUrlBlocked || 0);
-    const xssStr = `${Number(s.xssExposurePercent || 0)}%`;
-    const dupesStr = String(s.replayDupesStopped || 0);
-
-    if (els.homeKpiDust) els.homeKpiDust.textContent = dustStr;
-    if (els.homeKpiPhishing) els.homeKpiPhishing.textContent = phishStr;
-    if (els.homeKpiXss) els.homeKpiXss.textContent = xssStr;
-    if (els.homeKpiDupes) els.homeKpiDupes.textContent = dupesStr;
-
-    if (els.kpiDust) els.kpiDust.textContent = dustStr;
-    if (els.kpiPhishing) els.kpiPhishing.textContent = phishStr;
-    if (els.kpiXss) els.kpiXss.textContent = xssStr;
-    if (els.kpiDupes) els.kpiDupes.textContent = dupesStr;
+    if (els.kpiDust) els.kpiDust.textContent = String(s.dustQuarantined || 0);
+    if (els.kpiPhishing) els.kpiPhishing.textContent = String(s.phishingUrlBlocked || 0);
+    if (els.kpiXss) els.kpiXss.textContent = `${Number(s.xssExposurePercent || 0)}%`;
+    if (els.kpiDupes) els.kpiDupes.textContent = String(s.replayDupesStopped || 0);
     if (els.shieldScopeTag) {
       els.shieldScopeTag.textContent = snap.mode === 'sim' ? 'Demo session' : 'Live ledger';
     }
@@ -499,7 +717,7 @@
       left.className = 'feed-main';
 
       const primary = document.createElement('span');
-      primary.className = 'feed-primary tabular-nums';
+      primary.className = 'feed-primary num';
       const amt = formatStroopsText(entry.amountStroops);
       const preview = entry.memoPreview ? ` · ${entry.memoPreview}` : '';
       primary.textContent = `${amt} Pi${preview}`;
@@ -512,7 +730,7 @@
       left.appendChild(sec);
 
       const badge = document.createElement('span');
-      badge.className = 'badge-tag tag-red';
+      badge.className = 'badge badge-danger';
       badge.textContent = 'Blocked';
 
       row.appendChild(left);
@@ -521,62 +739,8 @@
     });
   }
 
-  function renderHomeStreakTop3(snap) {
-    if (!els.homeStreakList || !snap || !snap.wall) return;
-    const list = Array.isArray(snap.wall.supporters) ? snap.wall.supporters : [];
-    clearChildren(els.homeStreakList);
-
-    if (list.length === 0) {
-      const row = document.createElement('div');
-      row.className = 'streak-mini-row';
-      const msg = document.createElement('span');
-      msg.className = 'feed-secondary';
-      msg.textContent = snap.mode === 'sim'
-        ? 'Trigger a verified tip to populate the 30-day streak wall.'
-        : 'No verified Mainnet supporters recorded yet.';
-      row.appendChild(msg);
-      els.homeStreakList.appendChild(row);
-      return;
-    }
-
-    list.slice(0, 3).forEach((sup, idx) => {
-      const row = document.createElement('div');
-      row.className = 'streak-mini-row';
-
-      const left = document.createElement('div');
-      left.className = 'streak-mini-left';
-
-      const rank = document.createElement('span');
-      rank.className = idx === 0 ? 'rank-badge is-top tabular-nums' : 'rank-badge tabular-nums';
-      rank.textContent = String(idx + 1);
-
-      const handle = document.createElement('span');
-      handle.className = 'streak-handle';
-      handle.textContent = sup.senderHandle || sup.shortAddress;
-
-      const streak = document.createElement('span');
-      streak.className = idx < 2 ? 'streak-pill is-emerald tabular-nums' : 'streak-pill tabular-nums';
-      const count = Number(sup.streakCount || 1);
-      streak.textContent = count > 1 ? `${count}x Streak` : '30d Active';
-
-      left.appendChild(rank);
-      left.appendChild(handle);
-      left.appendChild(streak);
-
-      const amt = document.createElement('span');
-      amt.className = idx === 0 ? 'streak-amt is-top tabular-nums' : 'streak-amt tabular-nums';
-      amt.textContent = `${sup.rolling30dPi} Pi`;
-
-      row.appendChild(left);
-      row.appendChild(amt);
-      els.homeStreakList.appendChild(row);
-    });
-  }
-
   function renderSupporterWall(snap) {
     if (!snap || !snap.wall) return;
-    renderHomeStreakTop3(snap);
-
     const wall = snap.wall;
     if (els.wallSummaryPill) {
       els.wallSummaryPill.textContent = `${wall.active30dSupporters || 0} active · ${wall.totalRolling30dPi || '0.00'} Pi (30d)`;
@@ -590,37 +754,37 @@
       empty.className = 'empty-note';
       empty.textContent =
         snap.mode === 'sim'
-          ? 'No supporters in this demo session yet. Trigger a verified tip in Control Room or Shield Telemetry.'
-          : 'No live Mainnet tips recorded yet. Configure your public G... key in Stream Settings.';
+          ? 'No supporters in this demo session yet. Send a test alert from Home or Overlay.'
+          : 'No live Mainnet tips recorded yet. Configure your public G... key in Settings.';
       els.supporterList.appendChild(empty);
       return;
     }
 
-    list.slice(0, 12).forEach((sup) => {
+    list.slice(0, 20).forEach((sup) => {
       const row = document.createElement('div');
-      row.className = 'supporter-row';
+      row.className = 'wall-row';
 
       const left = document.createElement('div');
-      left.className = 'supporter-left';
+      left.className = 'wall-left';
 
       const top = document.createElement('div');
-      top.className = 'supporter-top';
+      top.className = 'wall-top';
 
-      const tier = document.createElement('span');
       const rawTier = String(sup.tier || 'SUPPORTER');
-      tier.className = `tier-badge tier-${rawTier.toLowerCase()}`;
+      const tier = document.createElement('span');
+      tier.className = rawTier === 'GOLD' ? 'badge badge-pending' : rawTier === 'SILVER' ? 'badge badge-violet' : 'badge badge-neutral';
       tier.textContent = rawTier.charAt(0) + rawTier.slice(1).toLowerCase();
       top.appendChild(tier);
 
       if (sup.senderHandle) {
         const handle = document.createElement('span');
-        handle.className = 'supporter-name';
+        handle.className = 'wall-name';
         handle.textContent = sup.senderHandle;
         top.appendChild(handle);
       }
 
       const addr = document.createElement('span');
-      addr.className = 'supporter-addr';
+      addr.className = 'wall-addr mono';
       addr.textContent = sup.shortAddress;
       top.appendChild(addr);
 
@@ -632,10 +796,10 @@
       left.appendChild(meta);
 
       const right = document.createElement('div');
-      right.className = 'supporter-right';
+      right.className = 'wall-right';
 
       const amt = document.createElement('span');
-      amt.className = 'supporter-amount';
+      amt.className = 'wall-amt num';
       amt.textContent = `${sup.rolling30dPi} Pi`;
 
       const link = document.createElement('a');
@@ -643,7 +807,7 @@
       link.href = sup.explorerUrl;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      link.textContent = 'Pi BlockExplorer';
+      link.textContent = 'Pi Block Explorer';
 
       right.appendChild(amt);
       right.appendChild(link);
@@ -659,8 +823,6 @@
     if (state.renderedQrKey === cacheKey) return;
     const qrUrl = `/api/qr.svg?mode=${encodeURIComponent(mode)}&k=${encodeURIComponent((activeAddr || 'init').slice(-8))}`;
 
-    // Always keep img fallback src in sync first
-    if (els.homeReceiveQrImg) els.homeReceiveQrImg.src = qrUrl;
     if (els.receiveQrImg) els.receiveQrImg.src = qrUrl;
 
     if (typeof DOMParser !== 'function' || typeof document.importNode !== 'function') {
@@ -677,16 +839,15 @@
       const svgRoot = parsed && parsed.documentElement;
       if (!svgRoot || svgRoot.nodeName.toLowerCase() !== 'svg') return;
 
-      [els.homeQrBox, els.exportQrBox].forEach((container) => {
-        if (!container) return;
+      if (els.exportQrBox) {
         const imported = document.importNode(svgRoot, true);
         imported.setAttribute('class', 'qr-svg');
-        clearChildren(container);
-        container.appendChild(imported);
-      });
+        clearChildren(els.exportQrBox);
+        els.exportQrBox.appendChild(imported);
+      }
       state.renderedQrKey = cacheKey;
     } catch {
-      // Keep <img> fallback intact on transient network failure
+      // Keep <img> fallback intact on transient failure
     }
   }
 
@@ -695,25 +856,12 @@
     const mode = snap.mode;
     const activeAddr = snap.activeAddress || '';
 
-    if (els.homeQrScopeLabel) {
-      els.homeQrScopeLabel.textContent = mode === 'sim' ? 'Pi Mainnet Public Key (Demo)' : 'Pi Mainnet Public Key';
-    }
-    if (els.homeReceiveAddress) {
-      els.homeReceiveAddress.textContent = activeAddr
-        ? shortenKeyForCard(activeAddr)
-        : 'Set G... key in Stream Settings';
-      els.homeReceiveAddress.title = activeAddr || '';
-    }
-
     if (els.qrScopeLabel) {
       els.qrScopeLabel.textContent =
-        mode === 'sim'
-          ? 'Demo Public Receive Address (56 chars)'
-          : 'Pi Mainnet Public Receive Address (56 chars)';
+        mode === 'sim' ? 'Demo Public Receive Address (56 chars)' : 'Pi Mainnet Public Receive Address (56 chars)';
     }
     if (els.receiveAddressText) {
-      els.receiveAddressText.textContent =
-        activeAddr || 'Configure your G... address in Stream Settings';
+      els.receiveAddressText.textContent = activeAddr || 'Configure your G... address in Settings';
     }
 
     hydrateInlineQrSvgs(mode, activeAddr);
@@ -724,6 +872,26 @@
     if (els.exportSvgLink) {
       els.exportSvgLink.href = `/api/export/supporters-badge.svg?mode=${encodeURIComponent(mode)}&download=1`;
     }
+  }
+
+  function hydrateSettingsForm() {
+    const snap = state.liveSnapshot || state.simSnapshot;
+    const cfg = snap && snap.settings;
+    if (!cfg) return;
+    if (els.inCreator) els.inCreator.value = cfg.creatorAddress || '';
+    if (els.inCreatorName) els.inCreatorName.value = cfg.creatorName || '';
+    if (els.inCreatorHandle) els.inCreatorHandle.value = cfg.creatorHandle || '';
+    if (els.inCreatorBio) els.inCreatorBio.value = cfg.creatorBio || '';
+    if (els.inTitle) els.inTitle.value = cfg.campaignTitle || '';
+    if (els.inPresets) {
+      els.inPresets.value = Array.isArray(cfg.presetAmountsPi) ? cfg.presetAmountsPi.join(', ') : '1, 5, 12.5, 50';
+    }
+    if (els.inGoal) els.inGoal.value = cfg.goalTargetPi || '500.00';
+    if (els.inMinAlert) els.inMinAlert.value = cfg.minAlertPi || '0.10';
+    if (els.inDust) els.inDust.value = cfg.dustQuarantinePi || '0.0010000';
+    if (els.inDuration) els.inDuration.value = String(cfg.alertDurationMs || 5000);
+    if (els.inBanned) els.inBanned.value = cfg.bannedWordsCsv || '';
+    state.settingsHydrated = true;
   }
 
   function renderScenarios(catalog) {
@@ -775,25 +943,23 @@
     const snap = currentSnapshot();
     if (!snap) return;
 
+    renderHomeKpis(snap);
+    renderSettlementHistory(snap);
     renderModeAndStatus(snap);
     renderQueue(snap.queue);
     renderShieldTelemetry(snap);
     renderSupporterWall(snap);
     renderQrAndExports(snap);
     renderScenarios(snap.scenarios);
+    if (!state.settingsHydrated) hydrateSettingsForm();
     if (snap.firehose) renderFirehose(snap.firehose);
     relayToStageIframes('pw:snapshot', snap);
 
     if (snap.previewMode === false) {
       if (els.modeSimBtn) els.modeSimBtn.disabled = true;
-      if (els.testTipBtn) {
-        els.testTipBtn.disabled = true;
-        els.testTipBtn.title = 'Enable PREVIEW_MODE=true to run simulated tips';
-      }
-      if (els.firehoseToggleBtn) {
-        els.firehoseToggleBtn.disabled = true;
-        els.firehoseToggleBtn.title = 'Enable PREVIEW_MODE=true to subscribe to Live Mainnet Firehose';
-      }
+      if (els.testTipBtn) els.testTipBtn.disabled = true;
+      if (els.homeTestAlertBtn) els.homeTestAlertBtn.disabled = true;
+      if (els.firehoseToggleBtn) els.firehoseToggleBtn.disabled = true;
     }
   }
 
@@ -846,7 +1012,6 @@
     });
   }
 
-  // Raw attacker payload fragments that must never reach an OBS overlay.
   const LEAK_MARKERS = ['<script', 'pigcv', 'https://', 'airdrop'];
 
   function countOverlayLeaks(snap) {
@@ -912,7 +1077,7 @@
     }
     if (els.autostreamToggleBtn) {
       els.autostreamToggleBtn.textContent = state.autoStream ? 'Auto-stream: On' : 'Auto-stream: Off';
-      els.autostreamToggleBtn.classList.toggle('is-on', state.autoStream);
+      els.autostreamToggleBtn.classList.toggle('is-active', state.autoStream);
       els.autostreamToggleBtn.setAttribute('aria-pressed', state.autoStream ? 'true' : 'false');
     }
     if (!state.autoStream || currentMode() !== 'sim' || typeof setInterval !== 'function') {
@@ -989,27 +1154,6 @@
     } catch (err) {
       if (els.liveStreamStatus) els.liveStreamStatus.textContent = `Error: ${err.message}`;
     }
-  }
-
-  function openSettingsModal() {
-    const snap = state.liveSnapshot || state.simSnapshot;
-    const cfg = snap && snap.settings;
-    if (cfg) {
-      els.inCreator.value = cfg.creatorAddress || '';
-      els.inTitle.value = cfg.campaignTitle || '';
-      els.inGoal.value = cfg.goalTargetPi || '500.00';
-      els.inMinAlert.value = cfg.minAlertPi || '0.10';
-      els.inDust.value = cfg.dustQuarantinePi || '0.0010000';
-      els.inDuration.value = String(cfg.alertDurationMs || 5000);
-      els.inBanned.value = cfg.bannedWordsCsv || '';
-    }
-    els.settingsError.hidden = true;
-    els.settingsSuccess.hidden = true;
-    els.settingsModal.hidden = false;
-  }
-
-  function closeSettingsModal() {
-    els.settingsModal.hidden = true;
   }
 
   // Client-side Zero-Secret guard (0-byte block before any network request)
@@ -1114,37 +1258,51 @@
 
   async function handleSettingsSubmit(ev) {
     ev.preventDefault();
-    els.settingsError.hidden = true;
-    els.settingsSuccess.hidden = true;
+    if (els.settingsError) els.settingsError.hidden = true;
+    if (els.settingsSuccess) els.settingsSuccess.hidden = true;
 
     const secretViolation = checkSettingsFormForSecrets();
     if (secretViolation) {
-      els.settingsError.textContent = secretViolation;
-      els.settingsError.hidden = false;
+      if (els.settingsError) {
+        els.settingsError.textContent = secretViolation;
+        els.settingsError.hidden = false;
+      }
       return;
     }
 
+    const payload = {
+      creatorAddress: els.inCreator ? els.inCreator.value.trim() : '',
+      campaignTitle: els.inTitle ? els.inTitle.value.trim() : '',
+      goalTargetPi: els.inGoal ? els.inGoal.value.trim() : '',
+      minAlertPi: els.inMinAlert ? els.inMinAlert.value.trim() : '',
+      dustQuarantinePi: els.inDust ? els.inDust.value.trim() : '',
+      alertDurationMs: els.inDuration ? Number.parseInt(els.inDuration.value, 10) : 5000,
+      bannedWords: els.inBanned ? els.inBanned.value.trim() : '',
+    };
+    if (els.inCreatorName) payload.creatorName = els.inCreatorName.value.trim();
+    if (els.inCreatorHandle) payload.creatorHandle = els.inCreatorHandle.value.trim();
+    if (els.inCreatorBio) payload.creatorBio = els.inCreatorBio.value.trim();
+    if (els.inPresets && els.inPresets.value.trim()) {
+      payload.presetAmountsPi = els.inPresets.value.trim();
+    }
+
     try {
-      const res = await apiPost('/api/settings', {
-        creatorAddress: els.inCreator.value.trim(),
-        campaignTitle: els.inTitle.value.trim(),
-        goalTargetPi: els.inGoal.value.trim(),
-        minAlertPi: els.inMinAlert.value.trim(),
-        dustQuarantinePi: els.inDust.value.trim(),
-        alertDurationMs: Number.parseInt(els.inDuration.value, 10),
-        bannedWords: els.inBanned.value.trim(),
-      });
+      const res = await apiPost('/api/settings', payload);
       if (res.state) {
         state.liveSnapshot = res.state;
         state.renderedQrKey = '';
+        state.settingsHydrated = false;
         renderActiveView();
       }
-      els.settingsSuccess.textContent = 'Stream settings saved.';
-      els.settingsSuccess.hidden = false;
-      setTimeout(closeSettingsModal, 700);
+      if (els.settingsSuccess) {
+        els.settingsSuccess.textContent = 'Stream settings saved.';
+        els.settingsSuccess.hidden = false;
+      }
     } catch (err) {
-      els.settingsError.textContent = err.message;
-      els.settingsError.hidden = false;
+      if (els.settingsError) {
+        els.settingsError.textContent = err.message;
+        els.settingsError.hidden = false;
+      }
     }
   }
 
@@ -1156,25 +1314,29 @@
     if (els.brandLink) {
       els.brandLink.addEventListener('click', (ev) => {
         ev.preventDefault();
-        switchView('control-room');
+        switchView('home');
       });
     }
 
-    if (els.gotoSafetyBtn) {
-      els.gotoSafetyBtn.addEventListener('click', () => switchView('safety'));
-    }
+    if (els.gotoSafetyBtn) els.gotoSafetyBtn.addEventListener('click', () => switchView('shield'));
+    if (els.gotoStreakBtn) els.gotoStreakBtn.addEventListener('click', () => switchView('tips'));
+    if (els.openOverlayTabBtn) els.openOverlayTabBtn.addEventListener('click', () => switchView('overlay'));
+    if (els.mobileSeeAllBtn) els.mobileSeeAllBtn.addEventListener('click', () => switchView('tips'));
 
-    if (els.gotoStreakBtn) {
-      els.gotoStreakBtn.addEventListener('click', () => switchView('streak-wall'));
-    }
+    els.filterChips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        state.historyFilter = chip.dataset.historyFilter || 'all';
+        els.filterChips.forEach((c) => {
+          const active = c === chip;
+          c.classList.toggle('is-active', active);
+          c.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        renderSettlementHistory(currentSnapshot());
+      });
+    });
 
-    if (els.modeLiveBtn) {
-      els.modeLiveBtn.addEventListener('click', () => switchMode('live'));
-    }
-
-    if (els.modeSimBtn) {
-      els.modeSimBtn.addEventListener('click', () => switchMode('sim'));
-    }
+    if (els.modeLiveBtn) els.modeLiveBtn.addEventListener('click', () => switchMode('live'));
+    if (els.modeSimBtn) els.modeSimBtn.addEventListener('click', () => switchMode('sim'));
 
     els.bgButtons.forEach((btn) => {
       btn.addEventListener('click', () => setStageBg(btn.dataset.stageBg));
@@ -1193,36 +1355,31 @@
       });
     }
 
-    if (els.testTipBtn) {
-      els.testTipBtn.addEventListener('click', () => {
-        if (currentMode() !== 'sim') {
-          switchMode('sim');
-        }
-        runScenario('normal_tip', 'Normal Verified Tip');
-      });
-    }
+    const triggerTestTip = () => {
+      if (currentMode() !== 'sim') switchMode('sim');
+      runScenario('normal_tip', 'Normal Verified Tip');
+    };
+    if (els.testTipBtn) els.testTipBtn.addEventListener('click', triggerTestTip);
+    if (els.homeTestAlertBtn) els.homeTestAlertBtn.addEventListener('click', triggerTestTip);
 
     els.copyRouteButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         const route = btn.dataset.copyRoute || '/overlay/alerts';
         const suffix = currentMode() === 'sim' ? '?mode=sim' : '';
-        copyText(`${window.location.origin}${route}${suffix}`, btn, 'Copy URL', 'Copied!');
+        const span = btn.querySelector ? btn.querySelector('span') : null;
+        const target = span || btn;
+        const orig = target.textContent;
+        copyText(`${window.location.origin}${route}${suffix}`, target, orig, 'Copied!');
       });
     });
 
-    const handleCopyAddress = (labelEl) => {
-      const snap = currentSnapshot();
-      const addr = (snap && snap.activeAddress) || '';
-      if (!addr) return;
-      copyText(addr, labelEl, 'Copy Address', 'Copied');
-    };
-
     if (els.copyAddrBtn) {
-      els.copyAddrBtn.addEventListener('click', () => handleCopyAddress(els.copyAddrLabel));
-    }
-
-    if (els.homeCopyAddrBtn) {
-      els.homeCopyAddrBtn.addEventListener('click', () => handleCopyAddress(els.homeCopyAddrLabel));
+      els.copyAddrBtn.addEventListener('click', () => {
+        const snap = currentSnapshot();
+        const addr = (snap && snap.activeAddress) || '';
+        if (!addr) return;
+        copyText(addr, els.copyAddrLabel, 'Copy Address', 'Copied');
+      });
     }
 
     if (els.panicHideBtn) {
@@ -1232,6 +1389,9 @@
     if (els.btnSkip) els.btnSkip.addEventListener('click', () => queueAction('skip'));
     if (els.btnReplay) els.btnReplay.addEventListener('click', () => queueAction('replay'));
     if (els.btnPause) els.btnPause.addEventListener('click', () => queueAction('toggle_pause'));
+    if (els.homeBtnSkip) els.homeBtnSkip.addEventListener('click', () => queueAction('skip'));
+    if (els.homeBtnReplay) els.homeBtnReplay.addEventListener('click', () => queueAction('replay'));
+    if (els.homeBtnPause) els.homeBtnPause.addEventListener('click', () => queueAction('toggle_pause'));
 
     if (els.autostreamToggleBtn) {
       els.autostreamToggleBtn.addEventListener('click', () => {
@@ -1241,9 +1401,7 @@
       });
     }
 
-    if (els.firehoseToggleBtn) {
-      els.firehoseToggleBtn.addEventListener('click', toggleFirehose);
-    }
+    if (els.firehoseToggleBtn) els.firehoseToggleBtn.addEventListener('click', toggleFirehose);
 
     if (els.simResetBtn) {
       els.simResetBtn.addEventListener('click', async () => {
@@ -1265,16 +1423,7 @@
     }
 
     if (els.openSettingsBtn) els.openSettingsBtn.addEventListener('click', handleOnAirButton);
-    if (els.closeSettingsBtn) els.closeSettingsBtn.addEventListener('click', closeSettingsModal);
-    if (els.cancelSettingsBtn) els.cancelSettingsBtn.addEventListener('click', closeSettingsModal);
-    if (els.settingsModal) {
-      els.settingsModal.addEventListener('click', (ev) => {
-        if (ev.target === els.settingsModal) closeSettingsModal();
-      });
-    }
-    if (els.settingsForm) {
-      els.settingsForm.addEventListener('submit', handleSettingsSubmit);
-    }
+    if (els.settingsForm) els.settingsForm.addEventListener('submit', handleSettingsSubmit);
   }
 
   function connectStreams() {
@@ -1341,6 +1490,10 @@
     bindEvents();
     const params = new URLSearchParams(window.location.search);
     if (params.get('stage') === 'live') setStageBg('live');
+    if (params.get('stage') === 'live') switchView('overlay');
+    const viewParam = params.get('view');
+    if (viewParam) switchView(viewParam);
+
     loadBenchCard();
     const liveRes = await fetch('/api/state?mode=live', { credentials: 'same-origin' }).then((r) => r.json());
     state.liveSnapshot = liveRes;
