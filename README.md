@@ -2,7 +2,12 @@
 
 **Voluntary Pi-only creator tips for OBS Studio: 0% platform fee, read-only Pi Mainnet verification, zero seed or key custody.**
 
-Live preview: [patronwall-preview.onrender.com](https://patronwall-preview.onrender.com) (public tip page at `/`, creator dashboard at `/dashboard`, animated Live Canvas at `/dashboard?stage=live`) · Image: `ghcr.io/crypto-mma/patronwall:v1.3.0` (linux/amd64 + linux/arm64) · License: MIT
+Live preview: [patronwall-preview.onrender.com](https://patronwall-preview.onrender.com) (public tip page at `/`, creator dashboard at `/dashboard`, animated Live Canvas at `/dashboard?stage=live`) · Demo video (`2:00`): [youtu.be/WsWxdel4xpE](https://youtu.be/WsWxdel4xpE) · Image: `ghcr.io/crypto-mma/patronwall:v1.3.0` (linux/amd64 + linux/arm64) · License: MIT
+
+## Demo Video (2:00)
+
+- **PatronWall v4 Final Narrated Demo:** <https://youtu.be/WsWxdel4xpE> (`2:00` / `120.0s`)
+- **Format & Audio:** 1080p 30fps CFR H.264, ElevenLabs `jd-ko` (`eleven_v4`) English narration + calm ambient BGM (`-14.03 LUFS`, `-2.16 dBTP`, 0 clipped samples), synced English captions.
 
 ## Judge Quick Check (keyless, no `npm install`)
 

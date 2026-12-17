@@ -35,19 +35,16 @@ benchmark:
 
 demo_video:
   max_duration_seconds: 180
-  measured_duration_seconds: 156.8
+  measured_duration_seconds: 120.0
+  duration_label: "2:00"
+  edition: "v4-final-narrated"
   resolution: "1920x1080"
   fps: 30
+  codec: "H.264 CFR"
+  audio: "ElevenLabs jd-ko (eleven_v4) English narration + calm ambient BGM (-14.03 LUFS, -2.16 dBTP, 0 clipped samples)"
+  captions: "synced English captions"
   status: "uploaded_unlisted"
-  url: https://youtu.be/x7_T8VE4hJE
-
-demo_video_v130_draft:
-  file: patronwall-v130-toprank-silent-1080p.mp4
-  subtitles_file: patronwall-v130-toprank-silent-1080p.en.srt
-  resolution: "1920x1080"
-  fps: 30
-  audio: none
-  status: "local_draft_not_uploaded"
+  url: https://youtu.be/WsWxdel4xpE
 
 visual_assets:
   logo: logo-1024x1024.png
